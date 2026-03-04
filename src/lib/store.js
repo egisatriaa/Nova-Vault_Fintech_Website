@@ -1,141 +1,236 @@
 import { create } from 'zustand';
+import { apiFetch, fetchCsrfCookie } from './api';
 
-// Initial dummy data to simulate an active user
 const initialState = {
-    user: {
-        fullName: 'Olga Bals',
-        email: 'olga.b@example.com',
-        phone: '+62 812-3456-7890',
-        avatar: 'https://i.pravatar.cc/150?u=olga',
-    },
-    wallet: {
-        balance: 37432.77, // USD
-        idrBalance: 576400000, // Roughly in IDR for demonstration
-    },
-    transactions: [
-        {
-            id: '1',
-            name: 'Gloria White',
-            type: 'E-commerce',
-            date: '11/10/24',
-            amount: 150.0,
-            status: 'Paid',
-            avatar: 'https://i.pravatar.cc/150?u=gloria',
-            isDebit: true,
-        },
-        {
-            id: '2',
-            name: 'Markus Reines',
-            type: 'Phone credit',
-            date: '09/10/24',
-            amount: 49.99,
-            status: 'Pending',
-            avatar: 'https://i.pravatar.cc/150?u=markus',
-            isDebit: true,
-        },
-        {
-            id: '3',
-            name: 'Olesya R.',
-            type: 'Freelancing',
-            date: '04/10/24',
-            amount: 1890.0,
-            status: 'Paid',
-            avatar: 'https://i.pravatar.cc/150?u=olesya',
-            isDebit: false,
-        },
-        {
-            id: '4',
-            name: 'Anna Smith',
-            type: 'E-commerce',
-            date: '02/10/24',
-            amount: 80.0,
-            status: 'Canceled',
-            avatar: 'https://i.pravatar.cc/150?u=anna',
-            isDebit: true,
-        },
-        {
-            id: '5',
-            name: 'Top-up IDR',
-            type: 'Deposit',
-            date: '01/10/24',
-            amount: 5000.0,
-            status: 'Paid',
-            avatar: null,
-            isDebit: false,
-        },
-    ],
+    user: null,
+    wallet: null,
+    transactions: [],
     exchangeRates: {},
     isRatesLoading: false,
+    isUserLoading: true,
+    isWalletLoading: true,
+    isTransactionsLoading: true,
+    authLoading: true,
+    authError: null,
+    isTopUpModalOpen: false,
+    isTransferModalOpen: false,
+    isSidebarOpen: false,
+    isInitialLoadComplete: false,
+    errorModal: {
+        isOpen: false,
+        title: 'Error',
+        message: '',
+    },
 };
 
 export const useStore = create((set, get) => ({
     ...initialState,
 
-    // Actions
-    updateBalance: (amount, type = 'credit') => {
-        set((state) => {
-            const newBalance =
-                type === 'credit'
-                    ? state.wallet.balance + amount
-                    : state.wallet.balance - amount;
-
-            return {
-                wallet: { ...state.wallet, balance: newBalance },
-            };
-        });
+    // Auth actions
+    login: async (email, password) => {
+        set({ authLoading: true, authError: null });
+        try {
+            await fetchCsrfCookie();
+            await apiFetch('/login', {
+                method: 'POST',
+                body: JSON.stringify({ email, password }),
+            });
+            await get().fetchUserAndWallet();
+        } catch (error) {
+            set({
+                authError: error?.data?.message || 'Login failed',
+                authLoading: false,
+            });
+            throw error;
+        }
     },
 
-    addTransaction: (transaction) => {
-        set((state) => ({
-            transactions: [
-                {
-                    ...transaction,
-                    id: Date.now().toString(),
-                    date: new Date().toLocaleDateString('en-GB', {
-                        day: '2-digit',
-                        month: '2-digit',
-                        year: '2-digit',
-                    }),
-                },
-                ...state.transactions,
-            ],
-        }));
+    register: async (userData) => {
+        set({ authLoading: true, authError: null });
+        try {
+            await fetchCsrfCookie();
+            await apiFetch('/register', {
+                method: 'POST',
+                body: JSON.stringify(userData),
+            });
+        } catch (error) {
+            set({
+                authError: error?.data?.message || 'Registration failed',
+                authLoading: false,
+            });
+            throw error;
+        }
+    },
+
+    logout: async () => {
+        try {
+            await apiFetch('/logout', { method: 'POST' });
+        } catch (error) {
+            console.error('Logout failed', error);
+        }
+        set({ ...initialState, authLoading: false });
+    },
+
+    // Fetch initial user and wallet data
+    fetchUserAndWallet: async () => {
+        set({ isUserLoading: true, isWalletLoading: true, authLoading: true });
+        try {
+            const userResponse = await apiFetch('/user', { method: 'GET' });
+            set({
+                user: userResponse.data?.user || userResponse.data,
+                isUserLoading: false,
+            });
+
+            // Assume wallet endpoint returns the balance
+            try {
+                const walletResponse = await apiFetch('/wallet', {
+                    method: 'GET',
+                });
+
+                set({
+                    wallet: walletResponse.data?.wallet || walletResponse.data,
+                    isWalletLoading: false,
+                    authLoading: false,
+                    authError: null,
+                });
+
+                await get().fetchTransactions();
+            } catch (walletError) {
+                // User may not have wallet fetched properly yet
+                set({
+                    isWalletLoading: false,
+                    authLoading: false,
+                    authError: null,
+                });
+            }
+        } catch (error) {
+            set({
+                user: null,
+                wallet: null,
+                isUserLoading: false,
+                isWalletLoading: false,
+                authLoading: false,
+            });
+            throw error;
+        }
+    },
+
+    // Fetch transactions
+    fetchTransactions: async () => {
+        set({ isTransactionsLoading: true });
+        try {
+            const response = await apiFetch('/transactions', { method: 'GET' });
+
+            const rawTransactions = response.data?.transactions || [];
+
+            const formattedTxs = rawTransactions.map((tx) => {
+                const typeMap = {
+                    transfer: 'Transfer',
+                    topup: 'Top Up',
+                    withdrawal: 'Tarik Tunai',
+                };
+
+                const statusMap = {
+                    success: 'Berhasil',
+                    pending: 'Proses',
+                    failed: 'Gagal',
+                };
+
+                return {
+                    id: tx.id.toString(),
+                    name: tx.description || typeMap[tx.type] || tx.type,
+                    type: typeMap[tx.type] || tx.type,
+                    date: new Date(tx.created_at).toLocaleDateString('id-ID'),
+                    amount: tx.amount,
+                    status: statusMap[tx.status] || tx.status,
+                    avatar: `https://i.pravatar.cc/150?u=${tx.reference_code}`,
+                    isDebit:
+                        tx.is_debit !== undefined
+                            ? tx.is_debit
+                            : tx.type === 'transfer' ||
+                              tx.type === 'withdrawal',
+                };
+            });
+
+            set({ transactions: formattedTxs, isTransactionsLoading: false });
+        } catch (error) {
+            console.error('Failed to fetch transactions', error);
+            set({ isTransactionsLoading: false });
+        }
+    },
+
+    // High-level operations updated for API
+    transferFund: async (
+        amount,
+        recipientAccountNumber,
+        description = 'Transfer via Nova App',
+    ) => {
+        const { fetchUserAndWallet } = get();
+
+        // Generate idempotency key
+        const idempotencyKey = crypto.randomUUID();
+
+        try {
+            await apiFetch('/transfer', {
+                method: 'POST',
+                body: JSON.stringify({
+                    to_account_number: recipientAccountNumber,
+                    amount: amount,
+                    description: description || 'Transfer via Nova App',
+                    idempotency_key: idempotencyKey,
+                }),
+            });
+
+            // Fetch updated wallet balance and transactions after transfer
+            await fetchUserAndWallet();
+        } catch (error) {
+            throw error;
+        }
+    },
+
+    topUpFund: async (amount) => {
+        const { fetchUserAndWallet } = get();
+
+        const idempotencyKey = crypto.randomUUID();
+
+        try {
+            await apiFetch('/topup', {
+                method: 'POST',
+                body: JSON.stringify({
+                    amount: amount,
+                    idempotency_key: idempotencyKey,
+                }),
+            });
+
+            // Fetch updated wallet balance and transactions after topup
+            await fetchUserAndWallet();
+        } catch (error) {
+            throw error;
+        }
     },
 
     setExchangeRates: (rates) => set({ exchangeRates: rates }),
     setRatesLoading: (isLoading) => set({ isRatesLoading: isLoading }),
 
-    // High-level operations
-    transferFund: (amount, recipient) => {
-        const { wallet, addTransaction, updateBalance } = get();
+    // Modal UI Actions
+    setTopUpModalOpen: (isOpen) => set({ isTopUpModalOpen: isOpen }),
+    setTransferModalOpen: (isOpen) => set({ isTransferModalOpen: isOpen }),
+    setSidebarOpen: (isOpen) => set({ isSidebarOpen: isOpen }),
+    setInitialLoadComplete: (isComplete) =>
+        set({ isInitialLoadComplete: isComplete }),
 
-        // Server-side validation simulation
-        if (amount > wallet.balance) {
-            throw new Error('Insufficient funds');
-        }
+    // Error Modal Actions
+    setErrorModal: (config) =>
+        set((state) => ({
+            errorModal: { ...state.errorModal, ...config },
+        })),
 
-        updateBalance(amount, 'debit');
-        addTransaction({
-            name: recipient,
-            type: 'Transfer',
-            amount: amount,
-            status: 'Paid',
-            isDebit: true,
-            avatar: `https://i.pravatar.cc/150?u=${recipient}`,
-        });
-    },
-
-    topUpFund: (amount) => {
-        const { updateBalance, addTransaction } = get();
-
-        updateBalance(amount, 'credit');
-        addTransaction({
-            name: 'Top-up Wallet',
-            type: 'Deposit',
-            amount: amount,
-            status: 'Paid',
-            isDebit: false,
-            avatar: null,
-        });
-    },
+    showError: (message, title = 'Terjadi Kesalahan') =>
+        set({
+            errorModal: {
+                isOpen: true,
+                title,
+                message,
+            },
+        }),
 }));

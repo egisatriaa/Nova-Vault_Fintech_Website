@@ -15,81 +15,110 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { toast } from 'sonner';
 import { PlusCircle, ArrowUpRight, Loader2 } from 'lucide-react';
+import { ErrorModal } from './ErrorModal';
 
 export function ActionModals() {
-    const { topUpFund, transferFund } = useStore();
-
-    // Local UI State
-    const [isTopUpOpen, setIsTopUpOpen] = useState(false);
-    const [isTransferOpen, setIsTransferOpen] = useState(false);
+    const {
+        topUpFund,
+        transferFund,
+        isTopUpModalOpen: isTopUpOpen,
+        isTransferModalOpen: isTransferOpen,
+        setTopUpModalOpen: setIsTopUpOpen,
+        setTransferModalOpen: setIsTransferOpen,
+        showError,
+    } = useStore();
 
     // Form States
     const [amount, setAmount] = useState('');
+    const [topUpError, setTopUpError] = useState('');
+    const [transferError, setTransferError] = useState('');
     const [recipient, setRecipient] = useState('');
+    const [description, setDescription] = useState('');
     const [isLoading, setIsLoading] = useState(false);
 
     // Reset handlers
     const resetForms = () => {
         setAmount('');
+        setTopUpError('');
+        setTransferError('');
         setRecipient('');
+        setDescription('');
         setIsLoading(false);
     };
 
     const handleTopUp = async (e) => {
         e.preventDefault();
+        setTopUpError('');
         const value = parseFloat(amount);
 
-        if (isNaN(value) || value <= 0) {
-            toast.error('Please enter a valid amount');
+        if (isNaN(value) || value < 10000) {
+            const err = 'Minimum top-up adalah Rp 10.000';
+            setTopUpError(err);
+            toast.error(err);
             return;
         }
 
         setIsLoading(true);
-        // Simulate network delay
-        await new Promise((resolve) => setTimeout(resolve, 800));
 
-        topUpFund(value);
-        setIsLoading(false);
-        setIsTopUpOpen(false);
-        resetForms();
-        toast.success(`Successfully topped up $${value.toFixed(2)}`);
+        try {
+            await topUpFund(value);
+            setIsTopUpOpen(false);
+            resetForms();
+            toast.success(
+                `Berhasil menambah saldo sebesar Rp ${new Intl.NumberFormat('id-ID').format(value)}`,
+            );
+        } catch (error) {
+            const errorMessage =
+                error?.data?.message || error?.message || 'Top-up gagal';
+            setTopUpError(errorMessage);
+            showError(errorMessage, 'Top Up Gagal');
+        } finally {
+            setIsLoading(false);
+        }
     };
 
     const handleTransfer = async (e) => {
         e.preventDefault();
+        setTransferError('');
         const value = parseFloat(amount);
 
         if (!recipient.trim()) {
-            toast.error('Please enter a recipient name');
+            toast.error('Harap masukkan nomor rekening tujuan');
             return;
         }
 
-        if (isNaN(value) || value <= 0) {
-            toast.error('Please enter a valid amount');
+        if (isNaN(value) || value < 10000) {
+            const err = 'Minimum transfer adalah Rp 10.000';
+            setTransferError(err);
+            toast.error(err);
             return;
         }
 
         setIsLoading(true);
-        // Simulate network delay
-        await new Promise((resolve) => setTimeout(resolve, 800));
 
         try {
-            transferFund(value, recipient);
+            await transferFund(value, recipient, description);
             setIsTransferOpen(false);
             resetForms();
             toast.success(
-                `Successfully transferred $${value.toFixed(2)} to ${recipient}`,
+                `Berhasil mengirim Rp ${new Intl.NumberFormat('id-ID').format(value)} ke ${recipient}`,
             );
         } catch (error) {
-            // This catches the 'Insufficient funds' error thrown by Zustand store
-            toast.error(`Transfer failed: ${error.message}`);
+            let errorMessage =
+                error?.data?.message || error?.message || 'Transfer gagal';
+            if (error?.status === 422 && error?.data?.errors) {
+                const firstErrorKey = Object.keys(error.data.errors)[0];
+                errorMessage = error.data.errors[firstErrorKey][0];
+            }
+            setTransferError(errorMessage);
+            showError(errorMessage, 'Transfer Gagal');
         } finally {
             setIsLoading(false);
         }
     };
 
     return (
-        <div className="grid grid-cols-2 gap-4">
+        <>
             {/* Top Up Modal */}
             <Dialog
                 open={isTopUpOpen}
@@ -98,35 +127,76 @@ export function ActionModals() {
                     if (!open) resetForms();
                 }}
             >
-                <DialogTrigger asChild>
-                    <Button
-                        variant="outline"
-                        className="h-12 bg-background/50 hover:bg-background border-border/50 shadow-sm transition-all"
-                    >
-                        <PlusCircle className="w-4 h-4 mr-2" />
-                        Top Up
-                    </Button>
-                </DialogTrigger>
-                <DialogContent className="sm:max-w-md border-border/50 bg-card/95 backdrop-blur-xl">
+                <DialogContent className="sm:max-w-md border-gray-200 bg-white text-black">
                     <DialogHeader>
-                        <DialogTitle>Top Up Wallet</DialogTitle>
+                        <DialogTitle className="text-black">
+                            Top Up Saldo
+                        </DialogTitle>
                         <DialogDescription>
-                            Add funds to your Nova Wallet balance.
+                            Tambah saldo ke akun Nova Vault Anda.
                         </DialogDescription>
                     </DialogHeader>
                     <form onSubmit={handleTopUp} className="space-y-4 pt-4">
-                        <div className="space-y-2">
-                            <Label htmlFor="topup-amount">Amount (USD)</Label>
-                            <Input
-                                id="topup-amount"
-                                type="number"
-                                step="0.01"
-                                placeholder="0.00"
-                                value={amount}
-                                onChange={(e) => setAmount(e.target.value)}
-                                min="1"
-                                required
-                            />
+                        <div className="space-y-4">
+                            <Label
+                                htmlFor="topup-amount"
+                                className="text-black/70"
+                            >
+                                Nominal (IDR)
+                            </Label>
+
+                            <div className="grid grid-cols-3 gap-2 mb-4">
+                                {[10000, 50000, 100000].map((preset) => (
+                                    <Button
+                                        key={preset}
+                                        type="button"
+                                        variant="outline"
+                                        onClick={() => {
+                                            setAmount(preset.toString());
+                                            setTopUpError('');
+                                        }}
+                                        className={`h-10 text-xs font-semibold ${
+                                            parseFloat(amount) === preset
+                                                ? 'bg-primary text-primary-foreground border-primary shadow-sm shadow-primary/30'
+                                                : 'text-black hover:border-primary/50'
+                                        }`}
+                                    >
+                                        Rp {preset / 1000}k
+                                    </Button>
+                                ))}
+                            </div>
+
+                            <div className="relative">
+                                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground font-medium">
+                                    Rp
+                                </span>
+                                <Input
+                                    id="topup-amount"
+                                    type="text"
+                                    inputMode="numeric"
+                                    className={`pl-9 font-mono text-sm text-black ${topUpError ? 'border-destructive focus-visible:ring-destructive/50' : ''}`}
+                                    placeholder="0"
+                                    value={amount}
+                                    onChange={(e) => {
+                                        const val = e.target.value.replace(
+                                            /[^0-9]/g,
+                                            '',
+                                        );
+                                        setAmount(val);
+                                        setTopUpError('');
+                                    }}
+                                    required
+                                />
+                            </div>
+
+                            {topUpError && (
+                                <p className="text-xs text-red-500 font-bold flex items-center animate-in fade-in slide-in-from-top-1">
+                                    <span className="bg-red-50 text-red-500 p-0.5 rounded-full mr-2">
+                                        !
+                                    </span>
+                                    {topUpError}
+                                </p>
+                            )}
                         </div>
                         <Button
                             type="submit"
@@ -136,7 +206,7 @@ export function ActionModals() {
                             {isLoading ? (
                                 <Loader2 className="w-4 h-4 mr-2 animate-spin" />
                             ) : null}
-                            {isLoading ? 'Processing...' : 'Confirm Top Up'}
+                            {isLoading ? 'Memproses...' : 'Konfirmasi Top Up'}
                         </Button>
                     </form>
                 </DialogContent>
@@ -150,45 +220,114 @@ export function ActionModals() {
                     if (!open) resetForms();
                 }}
             >
-                <DialogTrigger asChild>
-                    <Button className="h-12 nova-gradient shadow-md shadow-primary/20 hover:opacity-90 transition-opacity">
-                        <ArrowUpRight className="w-4 h-4 mr-2" />
-                        Transfer
-                    </Button>
-                </DialogTrigger>
-                <DialogContent className="sm:max-w-md border-border/50 bg-card/95 backdrop-blur-xl">
+                <DialogContent className="sm:max-w-md border-gray-200 bg-white text-black">
                     <DialogHeader>
-                        <DialogTitle>Transfer Funds</DialogTitle>
+                        <DialogTitle className="text-black">
+                            Kirim Uang
+                        </DialogTitle>
                         <DialogDescription>
-                            Send money securely to another user.
+                            Kirim saldo ke pengguna lain dengan aman.
                         </DialogDescription>
                     </DialogHeader>
                     <form onSubmit={handleTransfer} className="space-y-4 pt-4">
                         <div className="space-y-2">
-                            <Label htmlFor="recipient">Recipient Name</Label>
-                            <Input
-                                id="recipient"
-                                placeholder="e.g. John Doe"
-                                value={recipient}
-                                onChange={(e) => setRecipient(e.target.value)}
-                                required
-                            />
-                        </div>
-                        <div className="space-y-2">
-                            <Label htmlFor="transfer-amount">
-                                Amount (USD)
+                            <Label
+                                htmlFor="recipient"
+                                className="text-black/70"
+                            >
+                                Nomor Rekening Tujuan
                             </Label>
                             <Input
-                                id="transfer-amount"
-                                type="number"
-                                step="0.01"
-                                placeholder="0.00"
-                                value={amount}
-                                onChange={(e) => setAmount(e.target.value)}
-                                min="1"
+                                id="recipient"
+                                placeholder="e.g. 7880635037"
+                                value={recipient}
+                                onChange={(e) => setRecipient(e.target.value)}
+                                className="text-black"
                                 required
                             />
                         </div>
+                        <div className="space-y-4">
+                            <Label
+                                htmlFor="transfer-amount"
+                                className="text-black/70"
+                            >
+                                Nominal (IDR)
+                            </Label>
+
+                            <div className="grid grid-cols-3 gap-2 mb-4">
+                                {[10000, 50000, 100000].map((preset) => (
+                                    <Button
+                                        key={preset}
+                                        type="button"
+                                        variant="outline"
+                                        onClick={() => {
+                                            setAmount(preset.toString());
+                                            setTransferError('');
+                                        }}
+                                        className={`h-10 text-xs font-semibold ${
+                                            parseFloat(amount) === preset
+                                                ? 'bg-primary text-primary-foreground border-primary shadow-sm shadow-primary/30'
+                                                : 'text-black hover:border-primary/50'
+                                        }`}
+                                    >
+                                        Rp {preset / 1000}k
+                                    </Button>
+                                ))}
+                            </div>
+
+                            <div className="relative">
+                                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground font-medium">
+                                    Rp
+                                </span>
+                                <Input
+                                    id="transfer-amount"
+                                    type="text"
+                                    inputMode="numeric"
+                                    className={`pl-9 font-mono text-sm text-black ${transferError ? 'border-destructive focus-visible:ring-destructive/50' : ''}`}
+                                    placeholder="0"
+                                    value={amount}
+                                    onChange={(e) => {
+                                        const val = e.target.value.replace(
+                                            /[^0-9]/g,
+                                            '',
+                                        );
+                                        setAmount(val);
+                                        setTransferError('');
+                                    }}
+                                    required
+                                />
+                            </div>
+
+                            {transferError && (
+                                <p className="text-xs text-red-500 font-bold flex items-center animate-in fade-in slide-in-from-top-1">
+                                    <span className="bg-red-50 text-red-500 p-0.5 rounded-full mr-2">
+                                        !
+                                    </span>
+                                    {transferError}
+                                </p>
+                            )}
+                        </div>
+
+                        <div className="space-y-2">
+                            <Label
+                                htmlFor="transfer-description"
+                                className="text-black/70"
+                            >
+                                Deskripsi{' '}
+                                <span className="text-muted-foreground font-normal">
+                                    (Opsional)
+                                </span>
+                            </Label>
+                            <Input
+                                id="transfer-description"
+                                placeholder="Notes for this transfer..."
+                                value={description}
+                                onChange={(e) => setDescription(e.target.value)}
+                                maxLength={255}
+                                className="text-black"
+                            />
+                        </div>
+
                         <Button
                             type="submit"
                             className="w-full nova-gradient shadow-md shadow-primary/20"
@@ -197,11 +336,13 @@ export function ActionModals() {
                             {isLoading ? (
                                 <Loader2 className="w-4 h-4 mr-2 animate-spin" />
                             ) : null}
-                            {isLoading ? 'Processing...' : 'Send Transfer'}
+                            {isLoading ? 'Memproses...' : 'Kirim Transfer'}
                         </Button>
                     </form>
                 </DialogContent>
             </Dialog>
-        </div>
+
+            <ErrorModal />
+        </>
     );
 }

@@ -72,13 +72,13 @@ export function ExchangeMiniTable() {
             <div className="flex items-center justify-between mb-6">
                 <div>
                     <h3 className="text-lg font-display font-semibold text-foreground">
-                        Exchange Rates
+                        Kurs Mata Uang
                     </h3>
                     <p className="text-xs text-muted-foreground mt-1">
-                        Base: 1 USD •{' '}
+                        Basis: 1 USD •{' '}
                         {lastUpdated
-                            ? `Updated at ${lastUpdated}`
-                            : 'Fetching...'}
+                            ? `Diperbarui pukul ${lastUpdated}`
+                            : 'Mengambil data...'}
                     </p>
                 </div>
                 <button

@@ -130,7 +130,7 @@ export default function TransactionsPage() {
                                         <td className="py-4 px-4">
                                             <div className="flex items-center gap-3">
                                                 <div
-                                                    className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${tx.isDebit ? 'bg-destructive/10 text-destructive' : 'bg-green-500/10 text-green-500'}`}
+                                                    className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${tx.isDebit ? 'bg-[#fee2e2] dark:bg-[#361616] text-[#ef4444] dark:text-[#f87171]' : 'bg-green-500/10 text-green-500'}`}
                                                 >
                                                     {tx.isDebit ? (
                                                         <ArrowUpRight className="w-5 h-5" />

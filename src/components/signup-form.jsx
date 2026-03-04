@@ -3,13 +3,12 @@
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import {
-    signupStartSchema,
-    signupOtpSchema,
-    signupPinSchema,
-} from '@/lib/validations/auth';
+import { signupStartSchema, signupPinSchema } from '@/lib/validations/auth';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
+import { useStore } from '@/lib/store';
+import { useRouter } from 'next/navigation';
+import { toast } from 'sonner';
 import {
     Card,
     CardContent,
@@ -31,6 +30,10 @@ export function SignupForm({ className, ...props }) {
     const [step, setStep] = useState(1);
     const [formData, setFormData] = useState({});
 
+    const { register } = useStore();
+    const router = useRouter();
+    const [isLoading, setIsLoading] = useState(false);
+
     // Step 1 Form
     const {
         register: registerStart,
@@ -40,6 +43,7 @@ export function SignupForm({ className, ...props }) {
         resolver: zodResolver(signupStartSchema),
         defaultValues: {
             name: '',
+            username: '',
             phone: '',
             email: '',
             password: '',
@@ -47,16 +51,7 @@ export function SignupForm({ className, ...props }) {
         },
     });
 
-    // Step 2 Form (OTP)
-    const {
-        register: registerOtp,
-        handleSubmit: handleSubmitOtp,
-        formState: { errors: errorsOtp },
-    } = useForm({
-        resolver: zodResolver(signupOtpSchema),
-    });
-
-    // Step 3 Form (PIN)
+    // Step 2 Form (PIN)
     const {
         register: registerPin,
         handleSubmit: handleSubmitPin,
@@ -70,15 +65,32 @@ export function SignupForm({ className, ...props }) {
         setStep(2);
     };
 
-    const onOtpSubmit = (data) => {
-        setFormData((prev) => ({ ...prev, ...data }));
-        setStep(3);
-    };
-
-    const onPinSubmit = (data) => {
+    const onPinSubmit = async (data) => {
+        setIsLoading(true);
         const finalData = { ...formData, ...data };
-        console.log('Final Registration Data:', finalData);
-        alert('Registration Complete! Check console for payload.');
+
+        try {
+            await register({
+                full_name: finalData.name,
+                username: finalData.username,
+                email: finalData.email,
+                phone: finalData.phone,
+                password: finalData.password,
+                pin: finalData.pin,
+            });
+            toast.success('Registration successful. Please login.');
+            router.push('/login');
+        } catch (error) {
+            let errorMessage =
+                error?.data?.message || error?.message || 'Registration failed';
+            if (error?.status === 422 && error?.data?.errors) {
+                const firstErrorKey = Object.keys(error.data.errors)[0];
+                errorMessage = error.data.errors[firstErrorKey][0];
+            }
+            toast.error(errorMessage);
+        } finally {
+            setIsLoading(false);
+        }
     };
 
     const handleBack = () => {
@@ -92,27 +104,19 @@ export function SignupForm({ className, ...props }) {
                     <div className="flex justify-center mb-4">
                         {step === 2 && (
                             <div className="p-3 bg-primary/20 rounded-full text-primary shadow-inner">
-                                <MailCheck className="w-6 h-6" />
-                            </div>
-                        )}
-                        {step === 3 && (
-                            <div className="p-3 bg-primary/20 rounded-full text-primary shadow-inner">
                                 <ShieldCheck className="w-6 h-6" />
                             </div>
                         )}
                     </div>
                     <CardTitle className="text-2xl font-display">
                         {step === 1 && 'Registration'}
-                        {step === 2 && 'Verification'}
-                        {step === 3 && 'Setup Security'}
+                        {step === 2 && 'Setup Security'}
                     </CardTitle>
                     <CardDescription className="text-sm">
                         {step === 1 &&
-                            'Step 1 of 3: Enter your personal details'}
+                            'Step 1 of 2: Enter your personal details'}
                         {step === 2 &&
-                            'Step 2 of 3: Enter the OTP sent to your email/phone'}
-                        {step === 3 &&
-                            'Step 3 of 3: Create a 6-digit transaction PIN'}
+                            'Step 2 of 2: Create a 6-digit transaction PIN'}
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="pt-4">
@@ -123,27 +127,51 @@ export function SignupForm({ className, ...props }) {
                                 onSubmit={handleSubmitStart(onStartSubmit)}
                                 className="space-y-4 animate-in fade-in slide-in-from-right-4 duration-300"
                             >
-                                <Field>
-                                    <FieldLabel htmlFor="name">
-                                        Full Name
-                                    </FieldLabel>
-                                    <Input
-                                        id="name"
-                                        type="text"
-                                        placeholder="John Doe"
-                                        className={cn(
-                                            'bg-background/50',
-                                            errorsStart.name &&
-                                                'border-destructive focus-visible:ring-destructive',
+                                <Field className="grid grid-cols-2 gap-4">
+                                    <Field>
+                                        <FieldLabel htmlFor="name">
+                                            Full Name
+                                        </FieldLabel>
+                                        <Input
+                                            id="name"
+                                            type="text"
+                                            placeholder="John Doe"
+                                            className={cn(
+                                                'bg-background/50',
+                                                errorsStart.name &&
+                                                    'border-destructive focus-visible:ring-destructive',
+                                            )}
+                                            {...registerStart('name')}
+                                        />
+                                        {errorsStart.name && (
+                                            <p className="text-xs text-destructive mt-1.5 flex items-center gap-1">
+                                                <AlertCircle className="w-3 h-3" />{' '}
+                                                {errorsStart.name.message}
+                                            </p>
                                         )}
-                                        {...registerStart('name')}
-                                    />
-                                    {errorsStart.name && (
-                                        <p className="text-xs text-destructive mt-1.5 flex items-center gap-1">
-                                            <AlertCircle className="w-3 h-3" />{' '}
-                                            {errorsStart.name.message}
-                                        </p>
-                                    )}
+                                    </Field>
+                                    <Field>
+                                        <FieldLabel htmlFor="username">
+                                            Username
+                                        </FieldLabel>
+                                        <Input
+                                            id="username"
+                                            type="text"
+                                            placeholder="johndoe"
+                                            className={cn(
+                                                'bg-background/50',
+                                                errorsStart.username &&
+                                                    'border-destructive focus-visible:ring-destructive',
+                                            )}
+                                            {...registerStart('username')}
+                                        />
+                                        {errorsStart.username && (
+                                            <p className="text-xs text-destructive mt-1.5 flex items-center gap-1">
+                                                <AlertCircle className="w-3 h-3" />{' '}
+                                                {errorsStart.username.message}
+                                            </p>
+                                        )}
+                                    </Field>
                                 </Field>
 
                                 <Field>
@@ -280,61 +308,8 @@ export function SignupForm({ className, ...props }) {
                             </form>
                         )}
 
-                        {/* STEP 2 */}
+                        {/* STEP 2: PIN */}
                         {step === 2 && (
-                            <form
-                                onSubmit={handleSubmitOtp(onOtpSubmit)}
-                                className="space-y-4 animate-in fade-in slide-in-from-right-4 duration-300"
-                            >
-                                <Field className="flex flex-col items-center py-4">
-                                    <FieldLabel htmlFor="otp" className="mb-4">
-                                        Enter OTP Code
-                                    </FieldLabel>
-                                    <Input
-                                        id="otp"
-                                        type="text"
-                                        placeholder="000000"
-                                        className={cn(
-                                            'text-center text-2xl tracking-[0.5em] font-medium w-full max-w-[240px] h-14 bg-background/50',
-                                            errorsOtp.otp &&
-                                                'border-destructive focus-visible:ring-destructive',
-                                        )}
-                                        maxLength={6}
-                                        {...registerOtp('otp')}
-                                    />
-                                    {errorsOtp.otp && (
-                                        <p className="text-xs text-destructive mt-3 flex items-center gap-1">
-                                            <AlertCircle className="w-3 h-3" />{' '}
-                                            {errorsOtp.otp.message}
-                                        </p>
-                                    )}
-                                    <FieldDescription className="text-center mt-4 max-w-xs">
-                                        We sent a 6-digit code to your
-                                        registered email and phone number.
-                                    </FieldDescription>
-                                </Field>
-
-                                <div className="pt-2 flex flex-col gap-3">
-                                    <Button
-                                        type="submit"
-                                        className="w-full text-md h-11 nova-gradient border-0"
-                                    >
-                                        Verify
-                                    </Button>
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        onClick={handleBack}
-                                        className="w-full h-11"
-                                    >
-                                        Back
-                                    </Button>
-                                </div>
-                            </form>
-                        )}
-
-                        {/* STEP 3 */}
-                        {step === 3 && (
                             <form
                                 onSubmit={handleSubmitPin(onPinSubmit)}
                                 className="space-y-4 animate-in fade-in slide-in-from-right-4 duration-300"
@@ -371,9 +346,12 @@ export function SignupForm({ className, ...props }) {
                                 <div className="pt-2 flex flex-col gap-3">
                                     <Button
                                         type="submit"
+                                        disabled={isLoading}
                                         className="w-full text-md h-11 nova-gradient border-0"
                                     >
-                                        Complete Setup
+                                        {isLoading
+                                            ? 'Processing...'
+                                            : 'Complete Setup'}
                                     </Button>
                                     <Button
                                         type="button"

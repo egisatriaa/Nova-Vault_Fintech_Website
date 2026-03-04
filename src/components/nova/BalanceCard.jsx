@@ -28,7 +28,7 @@ export function BalanceCard() {
                     <div className="flex items-center gap-3">
                         <span className="text-3xl font-display font-bold text-foreground">
                             {showBalance
-                                ? formatIDR(wallet.idrBalance || 576400000)
+                                ? formatIDR(wallet?.balance || 0)
                                 : 'Rp. ••••••••'}
                         </span>
                         <button

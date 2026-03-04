@@ -8,16 +8,25 @@ import Link from 'next/link';
 export function TransactionsPreview() {
     const { transactions } = useStore();
 
+    // Format currency to IDR
+    const formatIDR = (amount) => {
+        return new Intl.NumberFormat('id-ID', {
+            style: 'currency',
+            currency: 'IDR',
+            minimumFractionDigits: 0,
+        }).format(amount || 0);
+    };
+
     // Get only the 5 most recent transactions
     const recentTransactions = transactions.slice(0, 5);
 
     const getStatusVariant = (status) => {
         switch (status) {
-            case 'Paid':
+            case 'Berhasil':
                 return 'default';
-            case 'Pending':
+            case 'Proses':
                 return 'secondary';
-            case 'Canceled':
+            case 'Gagal':
                 return 'destructive';
             default:
                 return 'outline';
@@ -28,20 +37,20 @@ export function TransactionsPreview() {
         <div className="bg-card/50 backdrop-blur-md border border-border/50 rounded-2xl p-6 shadow-sm">
             <div className="flex items-center justify-between mb-6">
                 <h3 className="text-lg font-display font-semibold text-foreground">
-                    Recent Transactions
+                    Transaksi Terakhir
                 </h3>
                 <Link
                     href="/transactions"
                     className="text-sm text-muted-foreground hover:text-primary transition-colors flex items-center gap-1"
                 >
-                    View All
+                    Lihat Semua
                 </Link>
             </div>
 
             <div className="space-y-4">
                 {recentTransactions.length === 0 ? (
                     <div className="text-center py-8 text-muted-foreground text-sm">
-                        No recent transactions found.
+                        Tidak ada transaksi terbaru.
                     </div>
                 ) : (
                     recentTransactions.map((tx) => (
@@ -51,7 +60,7 @@ export function TransactionsPreview() {
                         >
                             <div className="flex items-center gap-4">
                                 <div
-                                    className={`w-10 h-10 rounded-xl flex items-center justify-center ${tx.isDebit ? 'bg-destructive/10 text-destructive' : 'bg-green-500/10 text-green-500'}`}
+                                    className={`w-10 h-10 rounded-xl flex items-center justify-center ${tx.isDebit ? 'bg-[#fee2e2] dark:bg-[#361616] text-[#ef4444] dark:text-[#f87171]' : 'bg-green-500/10 text-green-500'}`}
                                 >
                                     {tx.isDebit ? (
                                         <ArrowUpRight className="w-5 h-5" />
@@ -72,8 +81,8 @@ export function TransactionsPreview() {
                                 <p
                                     className={`text-sm font-semibold ${tx.isDebit ? 'text-foreground' : 'text-green-500'}`}
                                 >
-                                    {tx.isDebit ? '-' : '+'}$
-                                    {tx.amount.toFixed(2)}
+                                    {tx.isDebit ? '-' : '+'}
+                                    {formatIDR(tx.amount)}
                                 </p>
                                 <Badge
                                     variant={getStatusVariant(tx.status)}

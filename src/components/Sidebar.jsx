@@ -11,102 +11,131 @@ import {
     LineChart,
     LogOut,
     HelpCircle,
+    X,
 } from 'lucide-react';
 
 const MENU_ITEMS = [
-    { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
-    { name: 'Transaction', href: '/transactions', icon: ArrowLeftRight },
-    { name: 'Exchange Rates', href: '/exchange', icon: LineChart },
+    { name: 'Beranda', href: '/dashboard', icon: LayoutDashboard },
+    { name: 'Transaksi', href: '/transactions', icon: ArrowLeftRight },
+    { name: 'Kurs Mata Uang', href: '/exchange', icon: LineChart },
 ];
 
 export function Sidebar() {
     const pathname = usePathname();
     const router = useRouter();
     const { setTheme } = useTheme();
-    const user = useStore((state) => state.user);
+    const { user, isSidebarOpen, setSidebarOpen } = useStore();
 
     return (
-        <aside className="w-64 border-r border-border/40 bg-sidebar flex flex-col transition-colors duration-300">
-            {/* Logo Section */}
-            <div className="h-20 flex items-center px-6 border-b border-border/40">
-                <Link href="/" className="flex items-center gap-3">
-                    <img
-                        src="/logonv.svg"
-                        alt="Nova Wallet"
-                        className="h-8 w-8"
-                    />
-                    <span className="font-display font-semibold text-xl tracking-tight text-foreground">
-                        Nova Vault
-                    </span>
-                </Link>
-            </div>
+        <>
+            {/* Backdrop for Mobile */}
+            {isSidebarOpen && (
+                <div
+                    className="fixed inset-0 bg-black/60 backdrop-blur-sm z-40 lg:hidden"
+                    onClick={() => setSidebarOpen(false)}
+                />
+            )}
 
-            {/* User Profile Summary */}
-            <div className="p-6 pb-2">
-                <div className="flex items-center gap-3 py-2">
-                    <img
-                        src={user?.avatar || 'https://i.pravatar.cc/150'}
-                        alt={user?.fullName || 'User'}
-                        className="w-10 h-10 rounded-full border-2 border-primary/20"
-                    />
-                    <div className="flex flex-col">
-                        <span className="text-sm font-semibold text-foreground truncate w-32">
-                            {user?.fullName || 'Guest'}
+            <aside
+                className={cn(
+                    'fixed lg:static inset-y-0 left-0 w-64 border-r border-border/40 bg-white dark:bg-black flex flex-col transition-all duration-300 z-50',
+                    isSidebarOpen
+                        ? 'translate-x-0'
+                        : '-translate-x-full lg:translate-x-0',
+                )}
+            >
+                {/* Logo Section */}
+                <div className="h-20 flex items-center justify-between px-6">
+                    <Link href="/" className="flex items-center gap-3">
+                        <img
+                            src="/logonv.svg"
+                            alt="Nova Wallet"
+                            className="h-8 w-8"
+                        />
+                        <span className="font-display font-semibold text-xl tracking-tight text-foreground">
+                            Nova Vault
                         </span>
-                        <span className="text-xs text-muted-foreground truncate w-32">
-                            {user?.phone || '-'}
-                        </span>
+                    </Link>
+
+                    {/* Mobile Close Button */}
+                    <button
+                        className="lg:hidden p-2 text-muted-foreground hover:text-foreground"
+                        onClick={() => setSidebarOpen(false)}
+                    >
+                        <X className="w-5 h-5" />
+                    </button>
+                </div>
+
+                {/* Navigation Menu */}
+                <nav className="flex-1 px-4 py-8 space-y-6">
+                    <div>
+                        <p className="px-4 text-[11px] font-bold tracking-widest text-muted-foreground uppercase mb-3">
+                            Menu Utama
+                        </p>
+                        <div className="space-y-1">
+                            {MENU_ITEMS.map((item) => {
+                                const isActive = pathname === item.href;
+                                const Icon = item.icon;
+                                return (
+                                    <Link
+                                        key={item.href}
+                                        href={item.href}
+                                        className={cn(
+                                            'flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all duration-200',
+                                            isActive
+                                                ? 'bg-primary/10 text-primary font-semibold'
+                                                : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground',
+                                        )}
+                                    >
+                                        <Icon
+                                            className={cn(
+                                                'w-5 h-5',
+                                                isActive
+                                                    ? 'text-primary'
+                                                    : 'text-muted-foreground',
+                                            )}
+                                        />
+                                        {item.name}
+                                    </Link>
+                                );
+                            })}
+                        </div>
+                    </div>
+                </nav>
+
+                {/* Bottom Actions */}
+                <div className="px-4 py-6">
+                    <p className="px-4 text-[11px] font-bold tracking-widest text-muted-foreground uppercase mb-3">
+                        Preferensi
+                    </p>
+                    <div className="space-y-1">
+                        <button className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-muted-foreground hover:bg-muted/50 hover:text-foreground transition-colors w-full text-left">
+                            <HelpCircle className="w-5 h-5" />
+                            Pusat Bantuan
+                        </button>
+                        <button className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-muted-foreground hover:bg-muted/50 hover:text-foreground transition-colors w-full text-left">
+                            <LayoutDashboard className="w-5 h-5" />
+                            Pengaturan
+                        </button>
+                        <button
+                            onClick={async () => {
+                                try {
+                                    const { logout } = useStore.getState();
+                                    await logout();
+                                    setTheme('dark');
+                                    router.push('/login');
+                                } catch (error) {
+                                    console.error('Logout error:', error);
+                                }
+                            }}
+                            className="flex items-center gap-3 px-4 py-3 mt-4 rounded-xl text-sm font-medium text-destructive hover:bg-destructive/10 transition-colors w-full text-left cursor-pointer hover:bg-red-500"
+                        >
+                            <LogOut className="w-5 h-5 " />
+                            Keluar
+                        </button>
                     </div>
                 </div>
-            </div>
-
-            {/* Navigation Menu */}
-            <nav className="flex-1 px-4 py-6 space-y-1">
-                {MENU_ITEMS.map((item) => {
-                    const isActive = pathname === item.href;
-                    const Icon = item.icon;
-                    return (
-                        <Link
-                            key={item.href}
-                            href={item.href}
-                            className={cn(
-                                'flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all duration-200',
-                                isActive
-                                    ? 'bg-primary text-primary-foreground shadow-md shadow-primary/25'
-                                    : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-                            )}
-                        >
-                            <Icon
-                                className={cn(
-                                    'w-5 h-5',
-                                    isActive
-                                        ? 'text-primary-foreground'
-                                        : 'text-muted-foreground',
-                                )}
-                            />
-                            {item.name}
-                        </Link>
-                    );
-                })}
-            </nav>
-
-            {/* Bottom Actions */}
-            <div className="p-4 border-t border-border/40 space-y-1">
-                <button className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground transition-colors w-full text-left">
-                    <HelpCircle className="w-5 h-5" />
-                    Help & Support
-                </button>
-                <button
-                    onClick={() => {
-                        setTheme('dark');
-                        router.push('/login');
-                    }}
-                    className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-destructive hover:bg-destructive/10 transition-colors w-full text-left"
-                >
-                    <LogOut className="w-5 h-5" />
-                    Log Out
-                </button>
-            </div>
-        </aside>
+            </aside>
+        </>
     );
 }

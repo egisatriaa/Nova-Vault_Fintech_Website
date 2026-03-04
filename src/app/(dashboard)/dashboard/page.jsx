@@ -1,112 +1,178 @@
+'use client';
+
 import { BalanceCard } from '@/components/nova/BalanceCard';
+import { BalanceChart } from '@/components/nova/BalanceChart';
+import { MyCard } from '@/components/nova/MyCard';
+import { MyPlan } from '@/components/nova/MyPlan';
+import { QuickTransfer } from '@/components/nova/QuickTransfer';
+import { ActionModals } from '@/components/nova/ActionModals';
 import { TransactionsPreview } from '@/components/nova/TransactionsPreview';
 import { ExchangeMiniTable } from '@/components/nova/ExchangeMiniTable';
-import { Wallet, TrendingUp } from 'lucide-react';
+import {
+    Wallet,
+    TrendingUp,
+    TrendingDown,
+    Download,
+    Calendar,
+    ChevronDown,
+} from 'lucide-react';
+import { useStore } from '@/lib/store';
+import {
+    StatCardSkeleton,
+    ChartSkeleton,
+    TransactionSkeleton,
+    CardSkeleton,
+    PlanSkeleton,
+    QuickTransferSkeleton,
+} from '@/components/nova/SkeletonComponents';
 
 export default function DashboardOverviewPage() {
+    const {
+        user,
+        transactions,
+        isUserLoading,
+        isWalletLoading,
+        isTransactionsLoading,
+    } = useStore();
+
+    const formatIDR = (amount) => {
+        return new Intl.NumberFormat('id-ID', {
+            style: 'currency',
+            currency: 'IDR',
+            minimumFractionDigits: 0,
+        }).format(amount || 0);
+    };
+
+    // Calculate basic stats from transactions
+    const totalIncome =
+        transactions
+            ?.filter((t) => !t.isDebit)
+            .reduce((sum, t) => sum + Number(t.amount), 0) || 0;
+
+    const totalExpense =
+        transactions
+            ?.filter((t) => t.isDebit)
+            .reduce((sum, t) => sum + Number(t.amount), 0) || 0;
+
     return (
         <div className="space-y-8 animate-in fade-in zoom-in-95 duration-500">
             {/* Page Header */}
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
                 <div>
-                    <h1 className="text-3xl font-display font-bold text-foreground mb-1">
-                        Dashboard
+                    <h1 className="text-3xl font-display font-bold text-foreground mb-1 flex items-center gap-2">
+                        Senang bertemu Anda kembali,{' '}
+                        {user?.full_name?.split(' ')[0] || 'User'}!{' '}
+                        <span className="text-2xl">👋</span>
                     </h1>
                     <p className="text-sm text-muted-foreground">
-                        Let's manage your finance wallet
+                        Berikut adalah ringkasan aktivitas Anda minggu ini!
                     </p>
                 </div>
 
-                {/* Desktop Header Stats */}
-                <div className="hidden lg:flex items-center gap-8">
-                    <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-full bg-yellow-500/10 border border-yellow-500/20 text-yellow-500 flex items-center justify-center">
-                            <Wallet className="w-5 h-5" />
-                        </div>
-                        <div>
-                            <div className="flex items-center gap-2">
-                                <p className="text-sm font-bold text-foreground">
-                                    $989.80
-                                </p>
-                                <span className="text-[10px] font-bold text-green-500 bg-green-500/10 px-1.5 py-0.5 rounded-md">
-                                    +12%
-                                </span>
-                            </div>
-                            <p className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold">
-                                Weekly totals
-                            </p>
-                        </div>
-                    </div>
+                <div className="flex items-center gap-3">
 
-                    <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-full bg-green-500/10 border border-green-500/20 text-green-500 flex items-center justify-center">
-                            <TrendingUp className="w-5 h-5" />
-                        </div>
-                        <div>
-                            <div className="flex items-center gap-2">
-                                <p className="text-sm font-bold text-foreground">
-                                    $4,245.29
-                                </p>
-                                <span className="text-[10px] font-bold text-destructive bg-destructive/10 px-1.5 py-0.5 rounded-md">
-                                    -3%
-                                </span>
-                            </div>
-                            <p className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold">
-                                Monthly totals
-                            </p>
-                        </div>
-                    </div>
+                    <button className="flex items-center gap-2 px-4 py-2 rounded-xl border border-border/50 bg-card/30 hover:bg-muted/50 transition-colors text-sm font-medium">
+                        Ekspor
+                        <Download className="w-4 h-4 text-muted-foreground" />
+                    </button>
                 </div>
             </div>
 
             {/* Main Grid Layout */}
-            <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-                {/* Left Column (Wider for Balance and Transactions) */}
-                <div className="xl:col-span-2 space-y-6 flex flex-col">
-                    {/* Top Balance & Actions area */}
-                    <BalanceCard />
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                {/* Left Column (Wider for Stats, Chart, Balance, and Transactions) */}
+                <div className="lg:col-span-2 space-y-6 flex flex-col">
+                    {/* Stats Row */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 w-full">
+                        {/* Income Stat */}
+                        {isTransactionsLoading || isWalletLoading ? (
+                            <StatCardSkeleton />
+                        ) : (
+                            <div className="bg-[#e3fee5] border-none rounded-2xl p-6 shadow-sm flex flex-col justify-center">
+                                <div className="flex items-center gap-3 mb-4">
+                                    <div className="w-10 h-10 rounded-xl bg-green-500/20 text-green-600 flex items-center justify-center">
+                                        <TrendingUp className="w-5 h-5" />
+                                    </div>
+                                    <span className="text-sm font-semibold text-green-950/70">
+                                        Pemasukan
+                                    </span>
+                                </div>
+                                <div className="flex items-end justify-between">
+                                    <span className="text-3xl font-display font-bold text-green-950">
+                                        {formatIDR(totalIncome || 0)}
+                                    </span>
+                                    <span className="text-xs font-bold text-green-700 bg-green-500/20 rounded-md px-2 py-1 mb-1">
+                                        +2.4%
+                                    </span>
+                                </div>
+                            </div>
+                        )}
+
+                        {/* Outcome Stat */}
+                        {isTransactionsLoading || isWalletLoading ? (
+                            <StatCardSkeleton />
+                        ) : (
+                            <div className="bg-[#ffe2e3] border-none rounded-2xl p-6 shadow-sm flex flex-col justify-center">
+                                <div className="flex items-center gap-3 mb-4">
+                                    <div className="w-10 h-10 rounded-xl bg-red-500/20 text-red-600 flex items-center justify-center">
+                                        <TrendingDown className="w-5 h-5" />
+                                    </div>
+                                    <span className="text-sm font-semibold text-red-950/70">
+                                        Pengeluaran
+                                    </span>
+                                </div>
+                                <div className="flex items-end justify-between">
+                                    <span className="text-3xl font-display font-bold text-red-950">
+                                        {formatIDR(totalExpense || 0)}
+                                    </span>
+                                    <span className="text-xs font-bold text-red-700 bg-red-500/20 rounded-md px-2 py-1 mb-1">
+                                        -1.2%
+                                    </span>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+
+                    {/* Balance Chart Area */}
+                    {isTransactionsLoading ? (
+                        <ChartSkeleton />
+                    ) : (
+                        <BalanceChart />
+                    )}
+
+                    <div className="hidden">
+                        {/* Hiding old BalanceCard momentarily */}
+                        <BalanceCard />
+                    </div>
 
                     {/* Recent Transactions List */}
                     <div className="flex-1">
-                        <TransactionsPreview />
+                        {isTransactionsLoading ? (
+                            <TransactionSkeleton />
+                        ) : (
+                            <TransactionsPreview />
+                        )}
                     </div>
                 </div>
 
                 {/* Right Column (Narrower for supplementary widgets) */}
                 <div className="space-y-6 flex flex-col">
-                    {/* Cards visual area (MVP addon) */}
-                    <div className="bg-card/30 rounded-2xl p-6 border border-border/50 shadow-sm relative overflow-hidden group">
-                        <div className="flex justify-between items-center mb-6">
-                            <h3 className="text-base font-semibold text-foreground">
-                                My Card
-                            </h3>
-                            <button className="text-muted-foreground hover:text-foreground w-8 h-8 rounded-full border border-border/50 bg-background/50 flex items-center justify-center transition-colors">
-                                +
-                            </button>
-                        </div>
+                    {/* My Cards Widget */}
+                    {isWalletLoading || isUserLoading ? (
+                        <CardSkeleton />
+                    ) : (
+                        <MyCard />
+                    )}
 
-                        <div className="w-full aspect-[1.586] rounded-xl nova-gradient p-6 flex flex-col justify-between shadow-xl shadow-primary/20 relative overflow-hidden">
-                            <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full blur-2xl -mr-10 -mt-10" />
+                    {/* My Plan (Savings Goals) Widget */}
+                    {isWalletLoading ? <PlanSkeleton /> : <MyPlan />}
 
-                            <div className="flex justify-between items-start relative z-10">
-                                <span className="text-lg font-bold text-white tracking-widest font-display">
-                                    Premium
-                                </span>
-                                <span className="text-sm font-mono text-white/80 tracking-widest">
-                                    **** 1777
-                                </span>
-                            </div>
-
-                            <div className="flex justify-between items-end relative z-10">
-                                <span className="text-sm text-white/90 font-medium tracking-wide">
-                                    Olga Bals
-                                </span>
-                                <span className="text-sm font-mono text-white/90">
-                                    07/26
-                                </span>
-                            </div>
-                        </div>
-                    </div>
+                    {/* Quick Transfer Widget */}
+                    {isTransactionsLoading ? (
+                        <QuickTransferSkeleton />
+                    ) : (
+                        <QuickTransfer />
+                    )}
 
                     {/* Exchange Rates Mini widget */}
                     <div className="flex-1">
@@ -114,6 +180,9 @@ export default function DashboardOverviewPage() {
                     </div>
                 </div>
             </div>
+
+            {/* Global Modal Provider */}
+            <ActionModals />
         </div>
     );
 }
