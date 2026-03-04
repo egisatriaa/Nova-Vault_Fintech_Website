@@ -152,7 +152,7 @@
         --nova-text-muted: 230 85% 82%;
         --nova-glow: 263 84% 58%;
 
-        --sidebar-background: 244 35% 11%;
+        --sidebar-background: 0 0% 100%;
         --sidebar-foreground: 226 100% 94%;
         --sidebar-primary: 263 84% 58%;
         --sidebar-primary-foreground: 0 0% 100%;
@@ -170,6 +170,24 @@
     body {
         @apply bg-background text-foreground;
         font-family: 'Inter', sans-serif;
+    }
+
+    html,
+    body {
+        scroll-behavior: smooth;
+    }
+
+    * {
+        -ms-overflow-style: none; /* IE and Edge */
+        scrollbar-width: none; /* Firefox */
+    }
+
+    *::-webkit-scrollbar {
+        display: none; /* Chrome, Safari and Opera */
+    }
+
+    ::placeholder {
+        opacity: 0.5 !important;
     }
 
     h1,
@@ -329,7 +347,7 @@
     --chart-4: 43 96% 56%; /* Warning Yellow */
     --chart-5: 0 84% 60%;
 
-    --sidebar: 0 0% 98%;
+    --sidebar: 0 0% 100%; /* Solid White */
     --sidebar-foreground: 244 35% 11%;
     --sidebar-primary: 263 84% 58%;
     --sidebar-primary-foreground: 0 0% 100%;
@@ -377,7 +395,7 @@
     --chart-5: 0 84% 60%;
 
     /* Dark Sidebar */
-    --sidebar: 245 28% 15%; /* #1f1b36 */
+    --sidebar: 0 0% 0%; /* Solid Black */
     --sidebar-foreground: 0 0% 100%;
     --sidebar-primary: 263 84% 58%;
     --sidebar-primary-foreground: 0 0% 100%;

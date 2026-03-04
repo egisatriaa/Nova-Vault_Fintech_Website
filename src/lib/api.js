@@ -1,0 +1,52 @@
+const API_BASE_URL =
+    process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api';
+const BACKEND_URL =
+    process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:8000';
+
+export const fetchCsrfCookie = async () => {
+    return fetch(`${BACKEND_URL}/sanctum/csrf-cookie`, {
+        method: 'GET',
+        headers: {
+            Accept: 'application/json',
+        },
+        credentials: 'include',
+    });
+};
+
+export const apiFetch = async (endpoint, options = {}) => {
+    const defaultHeaders = {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+    };
+
+    const config = {
+        ...options,
+        headers: {
+            ...defaultHeaders,
+            ...options.headers,
+        },
+        credentials: 'include',
+    };
+
+    const response = await fetch(`${API_BASE_URL}${endpoint}`, config);
+
+    // Attempt to parse JSON response
+    let data;
+    try {
+        const text = await response.text();
+        data = text ? JSON.parse(text) : null;
+    } catch (e) {
+        data = null;
+    }
+
+    if (!response.ok) {
+        const error = new Error(
+            data?.message || `API Error: ${response.status}`,
+        );
+        error.status = response.status;
+        error.data = data || { message: 'An error occurred' };
+        throw error;
+    }
+
+    return data;
+};

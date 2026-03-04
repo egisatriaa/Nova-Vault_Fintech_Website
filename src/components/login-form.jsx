@@ -3,9 +3,12 @@
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { loginSchema, loginOtpSchema } from '@/lib/validations/auth';
+import { loginSchema } from '@/lib/validations/auth';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
+import { useStore } from '@/lib/store';
+import { useRouter } from 'next/navigation';
+import { toast } from 'sonner';
 import {
     Card,
     CardContent,
@@ -28,6 +31,10 @@ export function LoginForm({ className, ...props }) {
     const [step, setStep] = useState(1);
     const [loginData, setLoginData] = useState({});
 
+    const { login } = useStore();
+    const router = useRouter();
+    const [isLoading, setIsLoading] = useState(false);
+
     // Step 1 Form (Credentials)
     const {
         register: registerLogin,
@@ -41,28 +48,17 @@ export function LoginForm({ className, ...props }) {
         },
     });
 
-    // Step 2 Form (OTP)
-    const {
-        register: registerOtp,
-        handleSubmit: handleSubmitOtp,
-        formState: { errors: errorsOtp },
-    } = useForm({
-        resolver: zodResolver(loginOtpSchema),
-    });
-
-    const onLoginSubmit = (data) => {
-        setLoginData(data);
-        setStep(2); // Move to OTP step
-    };
-
-    const onOtpSubmit = (data) => {
-        const finalPayload = { ...loginData, ...data };
-        console.log('Final Login Payload:', finalPayload);
-        alert('Login Secure! Check console for payload.');
-    };
-
-    const handleBack = () => {
-        setStep(1);
+    const onLoginSubmit = async (data) => {
+        setIsLoading(true);
+        try {
+            await login(data.email, data.password);
+            toast.success('Login Secure!');
+            router.push('/dashboard');
+        } catch (error) {
+            toast.error(error?.data?.message || 'Login failed');
+        } finally {
+            setIsLoading(false);
+        }
     };
 
     return (
@@ -193,9 +189,12 @@ export function LoginForm({ className, ...props }) {
                                 <div className="pt-4 flex flex-col gap-3">
                                     <Button
                                         type="submit"
+                                        disabled={isLoading}
                                         className="w-full text-md h-11 nova-gradient border-0"
                                     >
-                                        Sign In
+                                        {isLoading
+                                            ? 'Processing...'
+                                            : 'Sign In'}
                                     </Button>
                                     <div className="text-center mt-2 text-sm text-zinc-400">
                                         Don&apos;t have an account?{' '}
@@ -206,59 +205,6 @@ export function LoginForm({ className, ...props }) {
                                             Sign up
                                         </Link>
                                     </div>
-                                </div>
-                            </form>
-                        )}
-
-                        {/* STEP 2: OTP */}
-                        {step === 2 && (
-                            <form
-                                onSubmit={handleSubmitOtp(onOtpSubmit)}
-                                className="space-y-4 animate-in fade-in slide-in-from-right-4 duration-300"
-                            >
-                                <Field className="flex flex-col items-center py-4">
-                                    <FieldLabel htmlFor="otp" className="mb-4">
-                                        Enter OTP Code
-                                    </FieldLabel>
-                                    <Input
-                                        id="otp"
-                                        type="text"
-                                        placeholder="000000"
-                                        className={cn(
-                                            'text-center text-2xl tracking-[0.5em] font-medium w-full max-w-[240px] h-14 bg-background/50',
-                                            errorsOtp.otp &&
-                                                'border-destructive focus-visible:ring-destructive',
-                                        )}
-                                        maxLength={6}
-                                        {...registerOtp('otp')}
-                                    />
-                                    {errorsOtp.otp && (
-                                        <p className="text-xs text-destructive mt-3 flex items-center gap-1">
-                                            <AlertCircle className="w-3 h-3" />{' '}
-                                            {errorsOtp.otp.message}
-                                        </p>
-                                    )}
-                                    <FieldDescription className="text-center mt-4 max-w-xs">
-                                        Please confirm it's you by entering the
-                                        code we sent to your email.
-                                    </FieldDescription>
-                                </Field>
-
-                                <div className="pt-2 flex flex-col gap-3">
-                                    <Button
-                                        type="submit"
-                                        className="w-full text-md h-11 nova-gradient border-0"
-                                    >
-                                        Verify & Login
-                                    </Button>
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        onClick={handleBack}
-                                        className="w-full h-11"
-                                    >
-                                        Back
-                                    </Button>
                                 </div>
                             </form>
                         )}

@@ -31,6 +31,12 @@ export const signupStartSchema = z
         name: z
             .string()
             .min(2, { message: 'Name must be at least 2 characters.' }),
+        username: z
+            .string()
+            .min(3, { message: 'Username must be at least 3 characters.' })
+            .regex(/^[a-zA-Z0-9_]+$/, {
+                message: 'Only letters, numbers, and underscores allowed.',
+            }),
         phone: z
             .string()
             .min(11, { message: 'Phone number must be at least 11 digits.' })
@@ -51,13 +57,6 @@ export const signupStartSchema = z
         message: 'Passwords do not match.',
         path: ['confirmPassword'],
     });
-
-export const signupOtpSchema = z.object({
-    otp: z
-        .string()
-        .length(6, { message: 'OTP must be exactly 6 digits.' })
-        .regex(/^[0-9]+$/, { message: 'Invalid OTP format.' }),
-});
 
 export const signupPinSchema = z.object({
     pin: z
