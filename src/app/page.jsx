@@ -14,27 +14,18 @@ import CTASection from '@/components/nova/CTASection';
 import Footer from '@/components/nova/Footer';
 
 export default function Home() {
-    const [loaded, setLoaded] = useState(false);
-
-    const handleComplete = useCallback(() => setLoaded(true), []);
-
     return (
-        <>
-            {!loaded && <Preloader onComplete={handleComplete} />}
-            {loaded && (
-                <div className="min-h-screen bg-background overflow-x-hidden">
-                    <Navbar />
-                    <Hero />
-                    <Infrastructure />
-                    <Features />
-                    <HowItWorks />
-                    <Security />
-                    <KursPreview />
-                    <CTASection />
-                    <TechStack />
-                    <Footer />
-                </div>
-            )}
-        </>
+        <div className="min-h-screen bg-background overflow-x-hidden">
+            <Navbar />
+            <Hero />
+            <Infrastructure />
+            <Features />
+            <HowItWorks />
+            <Security />
+            <KursPreview />
+            <CTASection />
+            <TechStack />
+            <Footer />
+        </div>
     );
 }

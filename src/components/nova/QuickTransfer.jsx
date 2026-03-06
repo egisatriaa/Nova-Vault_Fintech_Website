@@ -17,7 +17,7 @@ import { toast } from 'sonner';
 import { Loader2, Edit3 } from 'lucide-react';
 
 export function QuickTransfer() {
-    const { transferFund, showError } = useStore();
+    const { transferFund, showError, showSuccess } = useStore();
 
     const [isOpen, setIsOpen] = useState(false);
     const [amount, setAmount] = useState('');
@@ -57,8 +57,10 @@ export function QuickTransfer() {
             await transferFund(value, recipient, description);
             setIsOpen(false);
             resetForms();
-            toast.success(
-                `Berhasil mengirim Rp ${new Intl.NumberFormat('id-ID').format(value)} ke ${recipient}`,
+            showSuccess(
+                `Transaksi kilat berhasil! Dana telah dikirim.`,
+                value,
+                recipient,
             );
         } catch (error) {
             let errorMessage =
@@ -165,7 +167,7 @@ export function QuickTransfer() {
                         <div className="space-y-2">
                             <Label
                                 htmlFor="recipient"
-                                className="text-black/70"
+                                className="text-black"
                             >
                                 Nomor Rekening Tujuan
                             </Label>
@@ -180,7 +182,7 @@ export function QuickTransfer() {
                         <div className="space-y-4">
                             <Label
                                 htmlFor="transfer-amount"
-                                className="text-black/70"
+                                className="text-black"
                             >
                                 Nominal (IDR)
                             </Label>

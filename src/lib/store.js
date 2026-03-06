@@ -21,6 +21,13 @@ const initialState = {
         title: 'Error',
         message: '',
     },
+    successModal: {
+        isOpen: false,
+        title: 'Success',
+        message: '',
+        amount: null,
+        recipient: null,
+    },
 };
 
 export const useStore = create((set, get) => ({
@@ -189,12 +196,10 @@ export const useStore = create((set, get) => ({
     },
 
     topUpFund: async (amount) => {
-        const { fetchUserAndWallet } = get();
-
         const idempotencyKey = crypto.randomUUID();
 
         try {
-            await apiFetch('/topup', {
+            const response = await apiFetch('/topup', {
                 method: 'POST',
                 body: JSON.stringify({
                     amount: amount,
@@ -202,8 +207,7 @@ export const useStore = create((set, get) => ({
                 }),
             });
 
-            // Fetch updated wallet balance and transactions after topup
-            await fetchUserAndWallet();
+            return response;
         } catch (error) {
             throw error;
         }
@@ -231,6 +235,28 @@ export const useStore = create((set, get) => ({
                 isOpen: true,
                 title,
                 message,
+            },
+        }),
+
+    // Success Modal Actions
+    setSuccessModal: (config) =>
+        set((state) => ({
+            successModal: { ...state.successModal, ...config },
+        })),
+
+    showSuccess: (
+        message,
+        amount = null,
+        recipient = null,
+        title = 'Transfer Berhasil',
+    ) =>
+        set({
+            successModal: {
+                isOpen: true,
+                title,
+                message,
+                amount,
+                recipient,
             },
         }),
 }));
