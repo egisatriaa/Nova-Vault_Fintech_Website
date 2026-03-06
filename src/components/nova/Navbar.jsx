@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { Menu, X } from 'lucide-react';
 
-const navLinks = ['Fitur', 'Keamanan', 'Arsitektur', 'Integrasi'];
+const navLinks = ['Features', 'Security', 'Architecture', 'Integration'];
 
 const Navbar = () => {
     const [scrolled, setScrolled] = useState(false);
@@ -55,14 +55,14 @@ const Navbar = () => {
                         href="/login"
                         className="text-base lg:text-lg font-body text-muted-foreground transition-all hover:text-white hover:bg-blue-900/80 hover:-translate-y-0.5 font-medium px-4 py-2 rounded-xl"
                     >
-                        Masuk
+                        Login
                     </Link>
 
                     <Link
                         href="/signup"
                         className="nova-gradient text-primary-foreground text-base lg:text-lg font-body font-semibold px-7 py-3 rounded-xl hover:opacity-90 transition-all hover:scale-105 active:scale-95 shadow-md"
                     >
-                        Daftar
+                        Sign Up
                     </Link>
                 </div>
 
@@ -105,14 +105,14 @@ const Navbar = () => {
                             href="/login"
                             className="text-sm font-body text-muted-foreground font-medium px-4 py-2 rounded-xl w-full text-center hover:bg-blue-900/80 hover:text-white transition-all"
                         >
-                            Masuk
+                            Login
                         </Link>
 
                         <Link
                             href="/signup"
                             className="nova-gradient text-primary-foreground text-sm font-body font-medium px-5 py-2 rounded-lg shadow-sm"
                         >
-                            Daftar
+                            Sign Up
                         </Link>
                     </div>
                 </motion.div>

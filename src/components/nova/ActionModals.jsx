@@ -16,6 +16,7 @@ import { Label } from '@/components/ui/label';
 import { toast } from 'sonner';
 import { PlusCircle, ArrowUpRight, Loader2 } from 'lucide-react';
 import { ErrorModal } from './ErrorModal';
+import { SuccessModal } from './SuccessModal';
 
 export function ActionModals() {
     const {
@@ -26,6 +27,7 @@ export function ActionModals() {
         setTopUpModalOpen: setIsTopUpOpen,
         setTransferModalOpen: setIsTransferOpen,
         showError,
+        showSuccess,
     } = useStore();
 
     // Form States
@@ -61,12 +63,36 @@ export function ActionModals() {
         setIsLoading(true);
 
         try {
-            await topUpFund(value);
-            setIsTopUpOpen(false);
-            resetForms();
-            toast.success(
-                `Berhasil menambah saldo sebesar Rp ${new Intl.NumberFormat('id-ID').format(value)}`,
-            );
+            const response = await topUpFund(value);
+            const snapToken = response.data?.snap_token;
+
+            if (snapToken) {
+                // Close modal before opening Snap to prevent backdrop blocking interaction
+                setIsTopUpOpen(false);
+                resetForms();
+
+                window.snap.pay(snapToken, {
+                    onSuccess: function (result) {
+                        toast.success('Pembayaran berhasil dikonfirmasi!');
+                        // Refetch wallet and transactions
+                        useStore.getState().fetchUserAndWallet();
+                    },
+                    onPending: function (result) {
+                        toast.info('Menunggu pembayaran Anda...');
+                        setIsTopUpOpen(false);
+                        resetForms();
+                        useStore.getState().fetchTransactions();
+                    },
+                    onError: function (result) {
+                        toast.error('Pembayaran gagal, silakan coba lagi.');
+                    },
+                    onClose: function () {
+                        toast.warning('Anda belum menyelesaikan pembayaran.');
+                    },
+                });
+            } else {
+                throw new Error('Gagal mendapatkan token pembayaran');
+            }
         } catch (error) {
             const errorMessage =
                 error?.data?.message || error?.message || 'Top-up gagal';
@@ -100,8 +126,10 @@ export function ActionModals() {
             await transferFund(value, recipient, description);
             setIsTransferOpen(false);
             resetForms();
-            toast.success(
-                `Berhasil mengirim Rp ${new Intl.NumberFormat('id-ID').format(value)} ke ${recipient}`,
+            showSuccess(
+                `Transaksi berhasil! Dana telah dikirim.`,
+                value,
+                recipient,
             );
         } catch (error) {
             let errorMessage =
@@ -343,6 +371,7 @@ export function ActionModals() {
             </Dialog>
 
             <ErrorModal />
+            <SuccessModal />
         </>
     );
 }
