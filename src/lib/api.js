@@ -33,7 +33,7 @@ export const apiFetch = async (endpoint, options = {}) => {
     };
 
     if (csrfToken) {
-        defaultHeaders['X-CSRF-TOKEN'] = csrfToken;
+        defaultHeaders['X-XSRF-TOKEN'] = csrfToken;
     }
 
     const config = {
