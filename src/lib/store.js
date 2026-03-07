@@ -60,6 +60,7 @@ export const useStore = create((set, get) => ({
                 method: 'POST',
                 body: JSON.stringify(userData),
             });
+            await get().fetchUserAndWallet();
         } catch (error) {
             set({
                 authError: error?.data?.message || 'Registration failed',
@@ -76,6 +77,18 @@ export const useStore = create((set, get) => ({
             console.error('Logout failed', error);
         }
         set({ ...initialState, authLoading: false });
+    },
+
+    verifyPin: async (pin) => {
+        try {
+            const response = await apiFetch('/verify-pin', {
+                method: 'POST',
+                body: JSON.stringify({ pin }),
+            });
+            return response;
+        } catch (error) {
+            throw error;
+        }
     },
 
     // Fetch initial user and wallet data

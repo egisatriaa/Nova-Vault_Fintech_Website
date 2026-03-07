@@ -30,7 +30,7 @@ export function SignupForm({ className, ...props }) {
     const [step, setStep] = useState(1);
     const [formData, setFormData] = useState({});
 
-    const { register } = useStore();
+    const { register, verifyPin } = useStore();
     const router = useRouter();
     const [isLoading, setIsLoading] = useState(false);
 
@@ -60,6 +60,16 @@ export function SignupForm({ className, ...props }) {
         resolver: zodResolver(signupPinSchema),
     });
 
+    // Step 3 Form (Verify PIN)
+    const {
+        register: registerVerifyPin,
+        handleSubmit: handleSubmitVerifyPin,
+        formState: { errors: errorsVerifyPin },
+        reset: resetVerifyPin,
+    } = useForm({
+        resolver: zodResolver(signupPinSchema),
+    });
+
     const onStartSubmit = (data) => {
         setFormData((prev) => ({ ...prev, ...data }));
         setStep(2);
@@ -78,8 +88,8 @@ export function SignupForm({ className, ...props }) {
                 password: finalData.password,
                 pin: finalData.pin,
             });
-            toast.success('Registration successful. Please login.');
-            router.push('/login');
+            toast.success('Registration successful. Please verify your PIN.');
+            setStep(3);
         } catch (error) {
             let errorMessage =
                 error?.data?.message || error?.message || 'Registration failed';
@@ -88,6 +98,24 @@ export function SignupForm({ className, ...props }) {
                 errorMessage = error.data.errors[firstErrorKey][0];
             }
             toast.error(errorMessage);
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+    const onVerifyPinSubmit = async (data) => {
+        setIsLoading(true);
+        try {
+            await verifyPin(data.pin);
+            toast.success('PIN verified successfully!');
+            router.push('/dashboard');
+        } catch (error) {
+            toast.error(
+                error?.data?.message ||
+                    error?.message ||
+                    'PIN verification failed',
+            );
+            resetVerifyPin();
         } finally {
             setIsLoading(false);
         }
@@ -102,7 +130,7 @@ export function SignupForm({ className, ...props }) {
             <Card className="border-border/50 shadow-xl bg-card/80 backdrop-blur-sm">
                 <CardHeader className="text-center pb-2">
                     <div className="flex justify-center mb-4">
-                        {step === 2 && (
+                        {step >= 2 && (
                             <div className="p-3 bg-primary/20 rounded-full text-primary shadow-inner">
                                 <ShieldCheck className="w-6 h-6" />
                             </div>
@@ -111,12 +139,15 @@ export function SignupForm({ className, ...props }) {
                     <CardTitle className="text-2xl font-display">
                         {step === 1 && 'Registration'}
                         {step === 2 && 'Setup Security'}
+                        {step === 3 && 'Verify PIN'}
                     </CardTitle>
                     <CardDescription className="text-sm">
                         {step === 1 &&
-                            'Step 1 of 2: Enter your personal details'}
+                            'Step 1 of 3: Enter your personal details'}
                         {step === 2 &&
-                            'Step 2 of 2: Create a 6-digit transaction PIN'}
+                            'Step 2 of 3: Create a 6-digit transaction PIN'}
+                        {step === 3 &&
+                            'Step 3 of 3: Verify your transaction PIN'}
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="pt-4">
@@ -360,6 +391,59 @@ export function SignupForm({ className, ...props }) {
                                         className="w-full h-11"
                                     >
                                         Back
+                                    </Button>
+                                </div>
+                            </form>
+                        )}
+
+                        {/* STEP 3: Verify PIN */}
+                        {step === 3 && (
+                            <form
+                                onSubmit={handleSubmitVerifyPin(
+                                    onVerifyPinSubmit,
+                                )}
+                                className="space-y-4 animate-in fade-in slide-in-from-right-4 duration-300"
+                            >
+                                <Field className="flex flex-col items-center py-4">
+                                    <FieldLabel
+                                        htmlFor="verify-pin"
+                                        className="mb-4"
+                                    >
+                                        Verify Transaction PIN
+                                    </FieldLabel>
+                                    <Input
+                                        id="verify-pin"
+                                        type="password"
+                                        placeholder="••••••"
+                                        className={cn(
+                                            'text-center text-3xl tracking-[0.5em] w-full max-w-[240px] h-14 bg-background/50',
+                                            errorsVerifyPin.pin &&
+                                                'border-destructive focus-visible:ring-destructive',
+                                        )}
+                                        maxLength={6}
+                                        {...registerVerifyPin('pin')}
+                                    />
+                                    {errorsVerifyPin.pin && (
+                                        <p className="text-xs text-destructive mt-3 flex items-center gap-1">
+                                            <AlertCircle className="w-3 h-3" />{' '}
+                                            {errorsVerifyPin.pin.message}
+                                        </p>
+                                    )}
+                                    <FieldDescription className="text-center mt-4 max-w-xs">
+                                        Please re-enter your PIN to verify
+                                        before accessing your dashboard.
+                                    </FieldDescription>
+                                </Field>
+
+                                <div className="pt-2 flex flex-col gap-3">
+                                    <Button
+                                        type="submit"
+                                        disabled={isLoading}
+                                        className="w-full text-md h-11 nova-gradient border-0"
+                                    >
+                                        {isLoading
+                                            ? 'Verifying...'
+                                            : 'Verify PIN'}
                                     </Button>
                                 </div>
                             </form>
