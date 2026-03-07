@@ -17,9 +17,11 @@ import { toast } from 'sonner';
 import { Loader2, Edit3 } from 'lucide-react';
 
 export function QuickTransfer() {
-    const { transferFund, showError, showSuccess } = useStore();
+    const { transferFund, verifyPin, showError, showSuccess } = useStore();
 
     const [isOpen, setIsOpen] = useState(false);
+    const [step, setStep] = useState('form');
+    const [pin, setPin] = useState('');
     const [amount, setAmount] = useState('');
     const [error, setError] = useState('');
     const [recipient, setRecipient] = useState('');
@@ -31,6 +33,8 @@ export function QuickTransfer() {
         setError('');
         setRecipient('');
         setDescription('');
+        setPin('');
+        setStep('form');
         setIsLoading(false);
     };
 
@@ -51,9 +55,24 @@ export function QuickTransfer() {
             return;
         }
 
+        setStep('pin');
+    };
+
+    const handlePinSubmit = async (e) => {
+        e.preventDefault();
+        setError('');
+
+        if (pin.length !== 6) {
+            setError('PIN harus 6 digit');
+            return;
+        }
+
         setIsLoading(true);
 
         try {
+            await verifyPin(pin);
+            // If PIN verified, proceed with transfer
+            const value = parseFloat(amount);
             await transferFund(value, recipient, description);
             setIsOpen(false);
             resetForms();
@@ -70,7 +89,9 @@ export function QuickTransfer() {
                 errorMessage = error.data.errors[firstErrorKey][0];
             }
             setError(errorMessage);
-            showError(errorMessage, 'Transfer Gagal');
+            if (errorMessage !== 'PIN salah') {
+                showError(errorMessage, 'Transfer Gagal');
+            }
         } finally {
             setIsLoading(false);
         }
@@ -157,117 +178,193 @@ export function QuickTransfer() {
                 <DialogContent className="sm:max-w-md border-gray-200 bg-white text-black">
                     <DialogHeader>
                         <DialogTitle className="text-black">
-                            Kirim Uang
+                            {step === 'form' ? 'Kirim Uang' : 'Verifikasi PIN'}
                         </DialogTitle>
                         <DialogDescription>
-                            Kirim saldo ke pengguna lain dengan aman.
+                            {step === 'form'
+                                ? 'Kirim saldo ke pengguna lain dengan aman.'
+                                : 'Masukkan 6 digit PIN transaksi Anda.'}
                         </DialogDescription>
                     </DialogHeader>
-                    <form onSubmit={handleTransfer} className="space-y-4 pt-4">
-                        <div className="space-y-2">
-                            <Label
-                                htmlFor="recipient"
-                                className="text-black"
-                            >
-                                Nomor Rekening Tujuan
-                            </Label>
-                            <Input
-                                id="recipient"
-                                placeholder="penerima"
-                                value={recipient}
-                                onChange={(e) => setRecipient(e.target.value)}
-                                required
-                            />
-                        </div>
-                        <div className="space-y-4">
-                            <Label
-                                htmlFor="transfer-amount"
-                                className="text-black"
-                            >
-                                Nominal (IDR)
-                            </Label>
 
-                            <div className="grid grid-cols-3 gap-2 mb-4">
-                                {[10000, 50000, 100000].map((preset) => (
-                                    <Button
-                                        key={preset}
-                                        type="button"
-                                        variant="outline"
-                                        onClick={() => {
-                                            setAmount(preset.toString());
+                    {step === 'form' ? (
+                        <form
+                            onSubmit={handleTransfer}
+                            className="space-y-4 pt-4"
+                        >
+                            <div className="space-y-2">
+                                <Label
+                                    htmlFor="recipient"
+                                    className="text-black"
+                                >
+                                    Nomor Rekening Tujuan
+                                </Label>
+                                <Input
+                                    id="recipient"
+                                    placeholder="penerima"
+                                    value={recipient}
+                                    onChange={(e) =>
+                                        setRecipient(e.target.value)
+                                    }
+                                    required
+                                />
+                            </div>
+                            <div className="space-y-4">
+                                <Label
+                                    htmlFor="transfer-amount"
+                                    className="text-black"
+                                >
+                                    Nominal (IDR)
+                                </Label>
+
+                                <div className="grid grid-cols-3 gap-2 mb-4">
+                                    {[10000, 50000, 100000].map((preset) => (
+                                        <Button
+                                            key={preset}
+                                            type="button"
+                                            variant="outline"
+                                            onClick={() => {
+                                                setAmount(preset.toString());
+                                                setError('');
+                                            }}
+                                            className={`h-10 text-xs font-semibold ${
+                                                parseFloat(amount) === preset
+                                                    ? 'bg-primary text-primary-foreground border-primary shadow-sm shadow-primary/30'
+                                                    : 'hover:border-primary/50'
+                                            }`}
+                                        >
+                                            Rp {preset / 1000}k
+                                        </Button>
+                                    ))}
+                                </div>
+
+                                <div className="relative">
+                                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground font-medium">
+                                        Rp
+                                    </span>
+                                    <Input
+                                        id="transfer-amount"
+                                        type="text"
+                                        inputMode="numeric"
+                                        className={`pl-9 font-mono text-sm ${error ? 'border-destructive focus-visible:ring-destructive/50' : ''}`}
+                                        placeholder="0"
+                                        value={amount}
+                                        onChange={(e) => {
+                                            const val = e.target.value.replace(
+                                                /[^0-9]/g,
+                                                '',
+                                            );
+                                            setAmount(val);
                                             setError('');
                                         }}
-                                        className={`h-10 text-xs font-semibold ${
-                                            parseFloat(amount) === preset
-                                                ? 'bg-primary text-primary-foreground border-primary shadow-sm shadow-primary/30'
-                                                : 'hover:border-primary/50'
-                                        }`}
-                                    >
-                                        Rp {preset / 1000}k
-                                    </Button>
-                                ))}
+                                        required
+                                    />
+                                </div>
+
+                                {error && (
+                                    <p className="text-xs text-red-500 font-bold flex items-center animate-in fade-in slide-in-from-top-1">
+                                        <span className="bg-red-50 text-red-500 p-0.5 rounded-full mr-2">
+                                            !
+                                        </span>
+                                        {error}
+                                    </p>
+                                )}
                             </div>
 
-                            <div className="relative">
-                                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground font-medium">
-                                    Rp
-                                </span>
+                            <div className="space-y-2">
+                                <Label htmlFor="transfer-description">
+                                    Deskripsi{' '}
+                                    <span className="text-muted-foreground font-normal">
+                                        (Opsional)
+                                    </span>
+                                </Label>
                                 <Input
-                                    id="transfer-amount"
-                                    type="text"
+                                    id="transfer-description"
+                                    placeholder="Catatan untuk transfer ini..."
+                                    value={description}
+                                    onChange={(e) =>
+                                        setDescription(e.target.value)
+                                    }
+                                    maxLength={255}
+                                />
+                            </div>
+
+                            <Button
+                                type="submit"
+                                className="w-full nova-gradient shadow-md shadow-primary/20"
+                                disabled={isLoading}
+                            >
+                                {isLoading ? (
+                                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                                ) : null}
+                                {isLoading ? 'Memproses...' : 'Kirim Transfer'}
+                            </Button>
+                        </form>
+                    ) : (
+                        <form
+                            onSubmit={handlePinSubmit}
+                            className="space-y-4 pt-4"
+                        >
+                            <div className="space-y-4 flex flex-col items-center">
+                                <Label
+                                    htmlFor="transfer-pin"
+                                    className="text-black text-center w-full"
+                                >
+                                    PIN Transaksi
+                                </Label>
+                                <Input
+                                    id="transfer-pin"
+                                    type="password"
                                     inputMode="numeric"
-                                    className={`pl-9 font-mono text-sm ${error ? 'border-destructive focus-visible:ring-destructive/50' : ''}`}
-                                    placeholder="0"
-                                    value={amount}
+                                    maxLength={6}
+                                    className={`text-center text-3xl tracking-[0.5em] w-full max-w-[240px] h-14 ${error ? 'border-destructive focus-visible:ring-destructive/50' : ''}`}
+                                    placeholder="••••••"
+                                    value={pin}
                                     onChange={(e) => {
                                         const val = e.target.value.replace(
                                             /[^0-9]/g,
                                             '',
                                         );
-                                        setAmount(val);
+                                        setPin(val);
                                         setError('');
                                     }}
                                     required
                                 />
+                                {error && (
+                                    <p className="text-xs text-red-500 font-bold flex items-center animate-in fade-in slide-in-from-top-1">
+                                        <span className="bg-red-50 text-red-500 p-0.5 rounded-full mr-2">
+                                            !
+                                        </span>
+                                        {error}
+                                    </p>
+                                )}
                             </div>
 
-                            {error && (
-                                <p className="text-xs text-red-500 font-bold flex items-center animate-in fade-in slide-in-from-top-1">
-                                    <span className="bg-red-50 text-red-500 p-0.5 rounded-full mr-2">
-                                        !
-                                    </span>
-                                    {error}
-                                </p>
-                            )}
-                        </div>
-
-                        <div className="space-y-2">
-                            <Label htmlFor="transfer-description">
-                                Deskripsi{' '}
-                                <span className="text-muted-foreground font-normal">
-                                    (Opsional)
-                                </span>
-                            </Label>
-                            <Input
-                                id="transfer-description"
-                                placeholder="Catatan untuk transfer ini..."
-                                value={description}
-                                onChange={(e) => setDescription(e.target.value)}
-                                maxLength={255}
-                            />
-                        </div>
-
-                        <Button
-                            type="submit"
-                            className="w-full nova-gradient shadow-md shadow-primary/20"
-                            disabled={isLoading}
-                        >
-                            {isLoading ? (
-                                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                            ) : null}
-                            {isLoading ? 'Memproses...' : 'Kirim Transfer'}
-                        </Button>
-                    </form>
+                            <div className="pt-2 flex flex-col gap-3">
+                                <Button
+                                    type="submit"
+                                    className="w-full nova-gradient shadow-md shadow-primary/20"
+                                    disabled={isLoading || pin.length !== 6}
+                                >
+                                    {isLoading ? (
+                                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                                    ) : null}
+                                    {isLoading
+                                        ? 'Memverifikasi...'
+                                        : 'Konfirmasi Transfer'}
+                                </Button>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    onClick={() => setStep('form')}
+                                    className="w-full text-black"
+                                    disabled={isLoading}
+                                >
+                                    Kembali
+                                </Button>
+                            </div>
+                        </form>
+                    )}
                 </DialogContent>
             </Dialog>
         </div>
