@@ -78,6 +78,7 @@ export function SignupForm({ className, ...props }) {
             await checkIdentity({
                 username: data.username,
                 email: data.email,
+                phone: data.phone,
             });
 
             setFormData((prev) => ({ ...prev, ...data }));
@@ -96,6 +97,12 @@ export function SignupForm({ className, ...props }) {
                     setErrorStart('username', {
                         type: 'manual',
                         message: apiErrors.username[0],
+                    });
+                }
+                if (apiErrors.phone) {
+                    setErrorStart('phone', {
+                        type: 'manual',
+                        message: apiErrors.phone[0],
                     });
                 }
             } else {
@@ -210,7 +217,7 @@ export function SignupForm({ className, ...props }) {
                                             {...registerStart('name')}
                                         />
                                         {errorsStart.name && (
-                                            <p className="text-xs text-destructive mt-1.5 flex items-center gap-1">
+                                            <p className="text-xs text-red-500 font-medium mt-1.5 flex items-center gap-1">
                                                 <AlertCircle className="w-3 h-3" />{' '}
                                                 {errorsStart.name.message}
                                             </p>
@@ -232,7 +239,7 @@ export function SignupForm({ className, ...props }) {
                                             {...registerStart('username')}
                                         />
                                         {errorsStart.username && (
-                                            <p className="text-xs text-destructive mt-1.5 flex items-center gap-1">
+                                            <p className="text-xs text-red-500 font-medium mt-1.5 flex items-center gap-1">
                                                 <AlertCircle className="w-3 h-3" />{' '}
                                                 {errorsStart.username.message}
                                             </p>
@@ -261,7 +268,7 @@ export function SignupForm({ className, ...props }) {
                                         />
                                     </div>
                                     {errorsStart.phone && (
-                                        <p className="text-xs text-destructive mt-1.5 flex items-center gap-1">
+                                        <p className="text-xs text-red-500 font-medium mt-1.5 flex items-center gap-1">
                                             <AlertCircle className="w-3 h-3" />{' '}
                                             {errorsStart.phone.message}
                                         </p>
@@ -284,7 +291,7 @@ export function SignupForm({ className, ...props }) {
                                         {...registerStart('email')}
                                     />
                                     {errorsStart.email && (
-                                        <p className="text-xs text-destructive mt-1.5 flex items-center gap-1">
+                                        <p className="text-xs text-red-500 font-medium mt-1.5 flex items-center gap-1">
                                             <AlertCircle className="w-3 h-3" />{' '}
                                             {errorsStart.email.message}
                                         </p>
