@@ -1,6 +1,5 @@
 import { create } from 'zustand';
-import { apiFetch } from './api';
-import { getCSRF } from './api';
+import authService from './authService';
 
 const initialState = {
     user: null,
@@ -39,13 +38,7 @@ export const useStore = create((set, get) => ({
         set({ authLoading: true, authError: null });
 
         try {
-            // ambil CSRF cookie dulu
-            await getCSRF();
-
-            const response = await apiFetch('/login', {
-                method: 'POST',
-                body: JSON.stringify({ email, password }),
-            });
+            const response = await authService.login(email, password);
 
             const userData = response?.data?.user;
 
@@ -56,7 +49,7 @@ export const useStore = create((set, get) => ({
             await get().fetchUserAndWallet();
         } catch (error) {
             set({
-                authError: error?.data?.message || 'Login failed',
+                authError: error?.response?.data?.message || 'Login failed',
                 authLoading: false,
             });
             throw error;
@@ -66,10 +59,7 @@ export const useStore = create((set, get) => ({
     register: async (userData) => {
         set({ authLoading: true, authError: null });
         try {
-            const response = await apiFetch('/register', {
-                method: 'POST',
-                body: JSON.stringify(userData),
-            });
+            const response = await authService.register(userData);
 
             // Set user immediately from register response
             if (response?.data?.user) {
@@ -79,7 +69,8 @@ export const useStore = create((set, get) => ({
             await get().fetchUserAndWallet();
         } catch (error) {
             set({
-                authError: error?.data?.message || 'Registration failed',
+                authError:
+                    error?.response?.data?.message || 'Registration failed',
                 authLoading: false,
             });
             throw error;
@@ -88,7 +79,7 @@ export const useStore = create((set, get) => ({
 
     logout: async () => {
         try {
-            await apiFetch('/logout', { method: 'POST' });
+            await authService.logout();
         } catch (error) {
             console.error('Logout failed', error);
         }
@@ -97,10 +88,7 @@ export const useStore = create((set, get) => ({
 
     verifyPin: async (pin) => {
         try {
-            const response = await apiFetch('/verify-pin', {
-                method: 'POST',
-                body: JSON.stringify({ pin }),
-            });
+            const response = await authService.verifyPin(pin);
             return response;
         } catch (error) {
             throw error;
@@ -109,10 +97,7 @@ export const useStore = create((set, get) => ({
 
     checkIdentity: async (data) => {
         try {
-            const response = await apiFetch('/check-identity', {
-                method: 'POST',
-                body: JSON.stringify(data),
-            });
+            const response = await authService.checkIdentity(data);
             return response;
         } catch (error) {
             throw error;
@@ -124,7 +109,7 @@ export const useStore = create((set, get) => ({
         set({ authLoading: true, isUserLoading: true, isWalletLoading: true });
         try {
             // STEP 1: Always get CSRF cookie first to establish Session
-            await getCSRF();
+            await authService.initCsrf();
 
             // STEP 2: Now safe to check if user is already logged in
             await get().fetchUserAndWallet();
@@ -145,7 +130,7 @@ export const useStore = create((set, get) => ({
     fetchUserAndWallet: async () => {
         set({ isUserLoading: true, isWalletLoading: true });
         try {
-            const userResponse = await apiFetch('/user', { method: 'GET' });
+            const userResponse = await authService.getUser();
             set({
                 user: userResponse.data?.user || userResponse.data,
                 isUserLoading: false,
@@ -153,9 +138,7 @@ export const useStore = create((set, get) => ({
 
             // Fetch wallet balance
             try {
-                const walletResponse = await apiFetch('/wallet', {
-                    method: 'GET',
-                });
+                const walletResponse = await authService.getWallet();
 
                 set({
                     wallet: walletResponse.data?.wallet || walletResponse.data,
@@ -181,7 +164,7 @@ export const useStore = create((set, get) => ({
                 authLoading: false,
             });
             // Don't rethrow here for initial check since 401 is expected if not logged in
-            if (error.status !== 401) throw error;
+            if (error?.response?.status !== 401) throw error;
         }
     },
 
@@ -189,7 +172,7 @@ export const useStore = create((set, get) => ({
     fetchTransactions: async () => {
         set({ isTransactionsLoading: true });
         try {
-            const response = await apiFetch('/transactions', { method: 'GET' });
+            const response = await authService.getTransactions();
 
             const rawTransactions = response.data?.transactions || [];
 
@@ -241,14 +224,11 @@ export const useStore = create((set, get) => ({
         const idempotencyKey = crypto.randomUUID();
 
         try {
-            await apiFetch('/transfer', {
-                method: 'POST',
-                body: JSON.stringify({
-                    to_account_number: recipientAccountNumber,
-                    amount: amount,
-                    description: description || 'Transfer via Nova App',
-                    idempotency_key: idempotencyKey,
-                }),
+            await authService.transferFund({
+                to_account_number: recipientAccountNumber,
+                amount: amount,
+                description: description || 'Transfer via Nova App',
+                idempotency_key: idempotencyKey,
             });
 
             // Fetch updated wallet balance and transactions after transfer
@@ -262,14 +242,10 @@ export const useStore = create((set, get) => ({
         const idempotencyKey = crypto.randomUUID();
 
         try {
-            const response = await apiFetch('/topup', {
-                method: 'POST',
-                body: JSON.stringify({
-                    amount: amount,
-                    idempotency_key: idempotencyKey,
-                }),
-            });
-
+            const response = await authService.topUpFund(
+                amount,
+                idempotencyKey,
+            );
             return response;
         } catch (error) {
             throw error;
