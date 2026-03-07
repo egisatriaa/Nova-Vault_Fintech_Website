@@ -55,3 +55,9 @@ export const apiFetch = async (endpoint, options = {}) => {
 
     return data;
 };
+
+export const getCSRF = async () => {
+    await fetch(`${BACKEND_URL}/sanctum/csrf-cookie`, {
+        credentials: 'include',
+    });
+};
