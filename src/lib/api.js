@@ -16,11 +16,25 @@ const deriveBackendUrl = (apiUrl) => {
 const BACKEND_URL =
     process.env.NEXT_PUBLIC_BACKEND_URL || deriveBackendUrl(API_BASE_URL);
 
+const getCsrfToken = () => {
+    if (typeof document === 'undefined') return null;
+    const cookie = document.cookie
+        .split('; ')
+        .find((row) => row.startsWith('XSRF-TOKEN='));
+    return cookie ? decodeURIComponent(cookie.split('=')[1]) : null;
+};
+
 export const apiFetch = async (endpoint, options = {}) => {
+    const csrfToken = getCsrfToken();
+
     const defaultHeaders = {
         Accept: 'application/json',
         'Content-Type': 'application/json',
     };
+
+    if (csrfToken) {
+        defaultHeaders['X-XSRF-TOKEN'] = csrfToken;
+    }
 
     const config = {
         ...options,
