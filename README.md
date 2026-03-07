@@ -336,7 +336,7 @@ The report covers:
 
 > Full end-to-end browser recording covering login, dashboard interaction, error handling, and autofill validation.
 
-![UI Flow Recording](./public/nova_ui_flow_1772892047096.webp)
+![UI Flow Recording](./public/nova_ui_flow_v2_1772893344136.webp)
 
 ---
 
