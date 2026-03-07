@@ -16,21 +16,16 @@ export function Providers({ children }) {
     const {
         isInitialLoadComplete,
         setInitialLoadComplete,
-        fetchUserAndWallet,
+        initializeAuth,
         user,
     } = useStore();
 
     // Start fetching data as soon as the app mounts (during preloader)
     useEffect(() => {
-        if (!user) {
-            fetchUserAndWallet().catch((err) => {
-                // Ignore 401 errors (user not logged in is normal state)
-                if (err.status !== 401) {
-                    console.error('Initial load error:', err);
-                }
-            });
+        if (!isInitialLoadComplete) {
+            initializeAuth();
         }
-    }, [fetchUserAndWallet, user]);
+    }, [initializeAuth, isInitialLoadComplete]);
 
     return (
         <QueryClientProvider client={queryClient}>

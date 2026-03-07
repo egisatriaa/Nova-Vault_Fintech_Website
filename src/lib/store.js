@@ -119,9 +119,31 @@ export const useStore = create((set, get) => ({
         }
     },
 
-    // Fetch initial user and wallet data
+    // Unified initialization flow
+    initializeAuth: async () => {
+        set({ authLoading: true, isUserLoading: true, isWalletLoading: true });
+        try {
+            // STEP 1: Always get CSRF cookie first to establish Session
+            await getCSRF();
+
+            // STEP 2: Now safe to check if user is already logged in
+            await get().fetchUserAndWallet();
+        } catch (error) {
+            console.error('Initial auth check failed', error);
+            set({
+                authLoading: false,
+                isUserLoading: false,
+                isWalletLoading: false,
+                isInitialLoadComplete: true,
+            });
+        } finally {
+            set({ isInitialLoadComplete: true });
+        }
+    },
+
+    // Fetch user and wallet data
     fetchUserAndWallet: async () => {
-        set({ isUserLoading: true, isWalletLoading: true, authLoading: true });
+        set({ isUserLoading: true, isWalletLoading: true });
         try {
             const userResponse = await apiFetch('/user', { method: 'GET' });
             set({
@@ -129,7 +151,7 @@ export const useStore = create((set, get) => ({
                 isUserLoading: false,
             });
 
-            // Assume wallet endpoint returns the balance
+            // Fetch wallet balance
             try {
                 const walletResponse = await apiFetch('/wallet', {
                     method: 'GET',
@@ -144,7 +166,6 @@ export const useStore = create((set, get) => ({
 
                 await get().fetchTransactions();
             } catch (walletError) {
-                // User may not have wallet fetched properly yet
                 set({
                     isWalletLoading: false,
                     authLoading: false,
@@ -159,7 +180,8 @@ export const useStore = create((set, get) => ({
                 isWalletLoading: false,
                 authLoading: false,
             });
-            throw error;
+            // Don't rethrow here for initial check since 401 is expected if not logged in
+            if (error.status !== 401) throw error;
         }
     },
 
