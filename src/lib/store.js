@@ -38,10 +38,17 @@ export const useStore = create((set, get) => ({
         set({ authLoading: true, authError: null });
         try {
             await fetchCsrfCookie();
-            await apiFetch('/login', {
+            const response = await apiFetch('/login', {
                 method: 'POST',
                 body: JSON.stringify({ email, password }),
             });
+
+            // Set user immediately from login response
+            const userData = response?.data?.user || response?.data;
+            if (userData) {
+                set({ user: userData });
+            }
+
             await get().fetchUserAndWallet();
         } catch (error) {
             set({
@@ -55,11 +62,16 @@ export const useStore = create((set, get) => ({
     register: async (userData) => {
         set({ authLoading: true, authError: null });
         try {
-            await fetchCsrfCookie();
-            await apiFetch('/register', {
+            const response = await apiFetch('/register', {
                 method: 'POST',
                 body: JSON.stringify(userData),
             });
+
+            // Set user immediately from register response
+            if (response?.data?.user) {
+                set({ user: response.data.user });
+            }
+
             await get().fetchUserAndWallet();
         } catch (error) {
             set({
