@@ -40,6 +40,7 @@ const authService = {
      * Check user identity (step 1 of sensitive flows)
      */
     checkIdentity: async (data) => {
+        await initCsrf();
         const response = await webClient.post('/check-identity', data);
         return response.data;
     },
