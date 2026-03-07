@@ -40,6 +40,8 @@ export const apiFetch = async (endpoint, options = {}) => {
     }
 
     if (!response.ok) {
+        // If the error is 401 and not from a manual login action, we can suppress the loud console error
+        // to keep the frontend clean on initial load for unauthenticated users.
         const error = new Error(
             data?.message || `API Error: ${response.status}`,
         );
