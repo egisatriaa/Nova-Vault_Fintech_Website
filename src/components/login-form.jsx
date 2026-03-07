@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { loginSchema } from '@/lib/validations/auth';
@@ -31,9 +31,16 @@ export function LoginForm({ className, ...props }) {
     const [step, setStep] = useState(1);
     const [loginData, setLoginData] = useState({});
 
-    const { login } = useStore();
+    const { login, user } = useStore();
     const router = useRouter();
     const [isLoading, setIsLoading] = useState(false);
+
+    // Redirect if already logged in
+    useEffect(() => {
+        if (user) {
+            router.push('/dashboard');
+        }
+    }, [user, router]);
 
     // Step 1 Form (Credentials)
     const {
@@ -53,7 +60,9 @@ export function LoginForm({ className, ...props }) {
         try {
             await login(data.email, data.password);
             toast.success('Login Secure!');
-            router.push('/dashboard');
+            // Use window.location.href for a full reload to ensure all providers
+            // and state are correctly initialized for the new session
+            window.location.href = '/dashboard';
         } catch (error) {
             toast.error(error?.data?.message || 'Login failed');
         } finally {
