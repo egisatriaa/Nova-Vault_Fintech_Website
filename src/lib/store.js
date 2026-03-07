@@ -91,6 +91,18 @@ export const useStore = create((set, get) => ({
         }
     },
 
+    checkIdentity: async (data) => {
+        try {
+            const response = await apiFetch('/check-identity', {
+                method: 'POST',
+                body: JSON.stringify(data),
+            });
+            return response;
+        } catch (error) {
+            throw error;
+        }
+    },
+
     // Fetch initial user and wallet data
     fetchUserAndWallet: async () => {
         set({ isUserLoading: true, isWalletLoading: true, authLoading: true });
