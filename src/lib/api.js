@@ -1,20 +1,29 @@
-const API_BASE_URL =
-    process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api';
-
-// Derive BACKEND_URL from API_BASE_URL if not explicitly provided
-// This prevents CSRF requests from defaulting to localhost in production
-const deriveBackendUrl = (apiUrl) => {
-    try {
-        const url = new URL(apiUrl);
-        // If the URL ends with /api, remove it to get the base domain
-        return url.origin;
-    } catch (e) {
-        return 'http://localhost:8000';
+const getApiBaseUrl = () => {
+    const url = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api';
+    // If user provided domain only, append /api
+    if (url.startsWith('http') && !url.includes('/api')) {
+        return `${url.replace(/\/$/, '')}/api`;
     }
+    return url;
 };
 
+const API_BASE_URL = getApiBaseUrl();
+
 const BACKEND_URL =
-    process.env.NEXT_PUBLIC_BACKEND_URL || deriveBackendUrl(API_BASE_URL);
+    process.env.NEXT_PUBLIC_BACKEND_URL ||
+    (API_BASE_URL.includes('/api')
+        ? API_BASE_URL.replace('/api', '')
+        : 'http://localhost:8000');
+
+// Routes that live in web.php (no /api prefix)
+const webRoutes = [
+    '/login',
+    '/register',
+    '/logout',
+    '/check-identity',
+    '/verify-pin',
+    '/sanctum/csrf-cookie',
+];
 
 const getCsrfToken = () => {
     if (typeof document === 'undefined') return null;
@@ -26,6 +35,10 @@ const getCsrfToken = () => {
 
 export const apiFetch = async (endpoint, options = {}) => {
     const csrfToken = getCsrfToken();
+
+    // Choose base URL based on route type
+    const isWebRoute = webRoutes.some((route) => endpoint.startsWith(route));
+    const baseUrl = isWebRoute ? BACKEND_URL : API_BASE_URL;
 
     const defaultHeaders = {
         Accept: 'application/json',
@@ -45,7 +58,7 @@ export const apiFetch = async (endpoint, options = {}) => {
         credentials: 'include',
     };
 
-    const response = await fetch(`${API_BASE_URL}${endpoint}`, config);
+    const response = await fetch(`${baseUrl}${endpoint}`, config);
 
     // Attempt to parse JSON response
     let data;
