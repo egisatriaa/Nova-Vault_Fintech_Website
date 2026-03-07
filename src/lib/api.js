@@ -26,11 +26,25 @@ export const fetchCsrfCookie = async () => {
     });
 };
 
+const getCsrfToken = () => {
+    if (typeof document === 'undefined') return null;
+    const cookie = document.cookie
+        .split('; ')
+        .find((row) => row.startsWith('XSRF-TOKEN='));
+    return cookie ? decodeURIComponent(cookie.split('=')[1]) : null;
+};
+
 export const apiFetch = async (endpoint, options = {}) => {
+    const csrfToken = getCsrfToken();
+
     const defaultHeaders = {
         Accept: 'application/json',
         'Content-Type': 'application/json',
     };
+
+    if (csrfToken) {
+        defaultHeaders['X-XSRF-TOKEN'] = csrfToken;
+    }
 
     const config = {
         ...options,
