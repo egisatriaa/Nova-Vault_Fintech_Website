@@ -30,7 +30,7 @@ export function SignupForm({ className, ...props }) {
     const [step, setStep] = useState(1);
     const [formData, setFormData] = useState({});
 
-    const { register, verifyPin } = useStore();
+    const { register, verifyPin, checkIdentity } = useStore();
     const router = useRouter();
     const [isLoading, setIsLoading] = useState(false);
 
@@ -38,7 +38,8 @@ export function SignupForm({ className, ...props }) {
     const {
         register: registerStart,
         handleSubmit: handleSubmitStart,
-        formState: { errors: errorsStart },
+        formState: { errors: errorsStart, isSubmitting: isSubmittingStart },
+        setError: setErrorStart,
     } = useForm({
         resolver: zodResolver(signupStartSchema),
         defaultValues: {
@@ -70,9 +71,43 @@ export function SignupForm({ className, ...props }) {
         resolver: zodResolver(signupPinSchema),
     });
 
-    const onStartSubmit = (data) => {
-        setFormData((prev) => ({ ...prev, ...data }));
-        setStep(2);
+    const onStartSubmit = async (data) => {
+        setIsLoading(true);
+        try {
+            // Early identity check
+            await checkIdentity({
+                username: data.username,
+                email: data.email,
+            });
+
+            setFormData((prev) => ({ ...prev, ...data }));
+            setStep(2);
+        } catch (error) {
+            if (error?.status === 422 && error?.data?.errors) {
+                const apiErrors = error.data.errors;
+                // Map API errors back to form fields
+                if (apiErrors.email) {
+                    setErrorStart('email', {
+                        type: 'manual',
+                        message: apiErrors.email[0],
+                    });
+                }
+                if (apiErrors.username) {
+                    setErrorStart('username', {
+                        type: 'manual',
+                        message: apiErrors.username[0],
+                    });
+                }
+            } else {
+                toast.error(
+                    error?.data?.message ||
+                        error?.message ||
+                        'Validation failed',
+                );
+            }
+        } finally {
+            setIsLoading(false);
+        }
     };
 
     const onPinSubmit = async (data) => {
@@ -322,9 +357,10 @@ export function SignupForm({ className, ...props }) {
                                 <div className="pt-4 flex flex-col gap-3">
                                     <Button
                                         type="submit"
+                                        disabled={isLoading}
                                         className="w-full text-md h-11 nova-gradient border-0"
                                     >
-                                        Continue
+                                        {isLoading ? 'Checking...' : 'Continue'}
                                     </Button>
                                     <div className="text-center mt-2 text-sm text-zinc-400">
                                         Already have an account?{' '}
