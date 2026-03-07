@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { apiFetch, fetchCsrfCookie } from './api';
+import { apiFetch } from './api';
 
 const initialState = {
     user: null,
@@ -37,14 +37,13 @@ export const useStore = create((set, get) => ({
     login: async (email, password) => {
         set({ authLoading: true, authError: null });
         try {
-            await fetchCsrfCookie();
             const response = await apiFetch('/login', {
                 method: 'POST',
                 body: JSON.stringify({ email, password }),
             });
 
             // Set user immediately from login response
-            const userData = response?.data?.user || response?.data;
+            const userData = response?.data?.user;
             if (userData) {
                 set({ user: userData });
             }
