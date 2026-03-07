@@ -33,7 +33,7 @@ export const apiFetch = async (endpoint, options = {}) => {
     };
 
     if (csrfToken) {
-        defaultHeaders['X-XSRF-TOKEN'] = csrfToken;
+        defaultHeaders['X-CSRF-TOKEN'] = csrfToken;
     }
 
     const config = {
@@ -73,5 +73,8 @@ export const apiFetch = async (endpoint, options = {}) => {
 export const getCSRF = async () => {
     await fetch(`${BACKEND_URL}/sanctum/csrf-cookie`, {
         credentials: 'include',
+        headers: {
+            Accept: 'application/json',
+        },
     });
 };
